@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="Offshoot">
+  <suite name="Offshoot" code="Offs" description="The note in use.">
+    <class name="application" code="capp" description="Offshoot.">
+      <cocoa class="NSApplication"/>
+      <element type="document" access="r"><cocoa key="orderedDocuments"/></element>
+    </class>
+    <class name="document" code="docu" description="An open note.">
+      <cocoa class="OpenNote"/>
+      <property name="name" code="pnam" type="text" access="r" description="The note's title."><cocoa key="name"/></property>
+    </class>
+  </suite>
+</dictionary>

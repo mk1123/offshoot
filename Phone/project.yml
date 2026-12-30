@@ -1,0 +1,41 @@
+name: OffshootPhone
+options: {bundleIdPrefix: com.mkhattar, deploymentTarget: {iOS: "26.0"}}
+packages: {Offshoot: {path: ..}}
+settings: {base: {DEVELOPMENT_TEAM: 94VP42526W, CODE_SIGN_STYLE: Automatic, SWIFT_VERSION: "5.0", MARKETING_VERSION: "0.1", CURRENT_PROJECT_VERSION: "1"}}
+targets:
+  OffshootMobile:
+    type: application
+    platform: iOS
+    sources: [App, Shared, {path: Fonts, type: folder}, {path: Key, type: folder, optional: true}]
+    dependencies: [{package: Offshoot, product: OffshootPhone}, {target: OffshootWidgets}]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone, TARGETED_DEVICE_FAMILY: "1", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon}}
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Offshoot
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: {UIApplicationSupportsMultipleScenes: false}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes: [{CFBundleURLName: com.mkhattar.offshoot, CFBundleURLSchemes: [offshoot]}]
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+  OffshootWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone.widgets, TARGETED_DEVICE_FAMILY: "1"}}
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Offshoot
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
+  PhoneTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: OffshootMobile}]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone.tests, GENERATE_INFOPLIST_FILE: YES}}
+schemes:
+  OffshootMobile: {build: {targets: {OffshootMobile: all, PhoneTests: [test]}}, test: {targets: [PhoneTests]}}

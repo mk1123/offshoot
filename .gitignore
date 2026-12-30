@@ -1,0 +1,12 @@
+.build/
+build/
+output/
+.DS_Store
+cleanup/
+.build-ios/
+Phone/*.xcodeproj/
+Phone/build/
+Phone/build-device/
+Phone/Key/
+CURRENT_PLAN.md
+design/
