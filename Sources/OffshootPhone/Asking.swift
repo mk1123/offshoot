@@ -75,8 +75,21 @@ extension PhoneController {
         alert.addTextField { ($0.isSecureTextEntry, $0.placeholder) = (true, "sk-ant-…") }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak alert] _ in
-            guard let key = alert?.textFields?.first?.text, !key.isEmpty, ClaudeKey.save(key) else { return }
+            guard let key = alert?.textFields?.first?.text, !key.isEmpty, SavedKey.claude.save(key) else { return }
             self?.askQuestion()
+        })
+        present(alert, animated: true)
+    }
+
+    /// The key for searching by subject and for questions in the search.
+    func enterTypeSafeKey(_ title: String = "Your TypeSafe API key") {
+        let alert = UIAlertController(title: title, message: "Offshoot keeps it in this iPhone’s Keychain. With it, a search also finds notes about a subject, and notes that answer a question. When you search, text from your notes is sent to TypeSafe, except notes tagged #private.", preferredStyle: .alert)
+        alert.addTextField { ($0.isSecureTextEntry, $0.placeholder) = (true, "API key") }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak alert] _ in
+            guard let key = alert?.textFields?.first?.text, !key.isEmpty, SavedKey.typeSafe.save(key) else { return }
+            self?.related.use(key: key)
+            Task { @MainActor [weak self] in if await RelatedSearch.accepts(key) == false { self?.enterTypeSafeKey("TypeSafe didn’t accept that key") } }
         })
         present(alert, animated: true)
     }

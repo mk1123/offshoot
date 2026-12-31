@@ -450,6 +450,20 @@ final class PhoneTests: XCTestCase {
         return Double(red) / Double(width * height)
     }
 
+    func testTheTypeSafeKeyCanBeEntered() {
+        app.buttons["All notes"].tap()
+        let folder = app.buttons["folder"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        folder.tap()
+        app.buttons["TypeSafe API Key…"].tap()
+        let alert = app.alerts["Your TypeSafe API key"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.secureTextFields.firstMatch.exists, "the key is hidden as it is typed")
+        shoot("key")
+        alert.buttons["Cancel"].tap()
+        waitFor("Cancel goes back to the note") { !alert.exists }
+    }
+
     func testChoosingAFolderFromTheNotesList() {
         app.buttons["All notes"].tap()
         let folder = app.buttons["folder"]

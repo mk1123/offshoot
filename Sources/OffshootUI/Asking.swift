@@ -66,7 +66,7 @@ extension Workspace {
                 self.questionCard.show(question, isQuestion: true, width: self.questionWidth)
             case .failure(let error):
                 self.questionCard.show(error.localizedDescription, isQuestion: false, width: self.questionWidth)
-                if error as? Asker.Failure == .wrongKey { self.closeQuestion(); self.askForKey("Claude didn’t accept that key", then: { [weak self] in self?.askQuestion(nil) }) }
+                if error as? Asker.Failure == .wrongKey { self.closeQuestion(); self.askForKey("Claude didn’t accept that key", .claude, then: { [weak self] _ in self?.askQuestion(nil) }) }
             }
         }
     }
@@ -83,15 +83,26 @@ extension Workspace {
     }
 
     @objc public func enterClaudeKey(_ sender: Any?) {
-        askForKey("Your Claude API key", then: sender == nil ? { [weak self] in self?.askQuestion(nil) } : nil)
+        askForKey("Your Claude API key", .claude, then: sender == nil ? { [weak self] _ in self?.askQuestion(nil) } : nil)
     }
 
-    static func keyAlert(_ title: String) -> (alert: NSAlert, field: NSSecureTextField) {
+    /// The key for searching by subject and for questions in the search.
+    @objc public func enterTypeSafeKey(_ sender: Any?) { askForTypeSafeKey("Your TypeSafe API key") }
+
+    private func askForTypeSafeKey(_ title: String) {
+        askForKey(title, .typeSafe) { [weak self] key in
+            self?.related.use(key: key)
+            self?.refreshList()
+            Task { @MainActor [weak self] in if await RelatedSearch.accepts(key) == false { self?.askForTypeSafeKey("TypeSafe didn’t accept that key") } }
+        }
+    }
+
+    static func keyAlert(_ title: String, _ key: KeyWords) -> (alert: NSAlert, field: NSSecureTextField) {
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Offshoot keeps it in this Mac’s Keychain. When you ask for a question, the note you’re in is sent to Claude, and your Anthropic account pays for it. You can make a key at platform.claude.com."
+        alert.informativeText = key.explanation
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        field.placeholderString = "sk-ant-…"
+        field.placeholderString = key.placeholder
         alert.accessoryView = field
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
@@ -99,12 +110,22 @@ extension Workspace {
         return (alert, field)
     }
 
-    private func askForKey(_ title: String, then: (() -> Void)?) {
-        let (alert, field) = Self.keyAlert(title)
+    private func askForKey(_ title: String, _ key: KeyWords, then: ((String) -> Void)?) {
+        let (alert, field) = Self.keyAlert(title, key)
         alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, !field.stringValue.isEmpty else { return }
-            guard ClaudeKey.save(field.stringValue) else { return DispatchQueue.main.async { self?.tell("The key couldn’t be saved", "The Keychain didn’t accept it.") } }
-            DispatchQueue.main.async { then?() }
+            let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard response == .alertFirstButtonReturn, !typed.isEmpty else { return }
+            guard key.saved.save(typed) else { return DispatchQueue.main.async { self?.tell("The key couldn’t be saved", "The Keychain didn’t accept it.") } }
+            DispatchQueue.main.async { then?(typed) }
         }
     }
+}
+
+/// A key, and what to say when asking for it.
+struct KeyWords {
+    let saved: SavedKey, placeholder: String, explanation: String
+    static let claude = KeyWords(saved: .claude, placeholder: "sk-ant-…",
+        explanation: "Offshoot keeps it in this Mac’s Keychain. When you ask for a question, the note you’re in is sent to Claude, and your Anthropic account pays for it. You can make a key at platform.claude.com.")
+    static let typeSafe = KeyWords(saved: .typeSafe, placeholder: "API key",
+        explanation: "Offshoot keeps it in this Mac’s Keychain. With it, a search also finds notes about a subject, and notes that answer a question. When you search, text from your notes is sent to TypeSafe, except notes tagged #private.")
 }

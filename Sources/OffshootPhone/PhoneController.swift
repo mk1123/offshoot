@@ -102,6 +102,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
 
     private func folderActions() -> [UIMenuElement] {
         var actions = [UIAction(title: "Choose Notes Folder…", image: UIImage(systemName: "folder")) { [weak self] _ in self?.closeFinder { self?.onChooseFolder?() } }]
+        actions.append(UIAction(title: "TypeSafe API Key…", image: UIImage(systemName: "key")) { [weak self] _ in self?.closeFinder { self?.enterTypeSafeKey() } })
         if let onUseSamples { actions.append(UIAction(title: "Use Sample Notes", image: UIImage(systemName: "doc.text")) { [weak self] _ in self?.closeFinder(then: onUseSamples) }) }
         return actions
     }

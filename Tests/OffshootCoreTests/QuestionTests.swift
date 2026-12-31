@@ -30,6 +30,11 @@ final class QuestionTests: XCTestCase {
         XCTAssertEqual(Question.passages(of: note(text)).flatMap(\.sentences), ["I agree with it.", "> I wrote this in a callout."])
     }
 
+    func testPrivateNotesAreNeverSent() {
+        XCTAssertEqual(Question.passages(of: note("# Secret\n\nI want nobody to read this.\n\n#private")), [])
+        XCTAssertEqual(Question.passages(of: note("---\ntags: #private\n---\n\n# Front\n\nI want nobody to read this.")), [])
+    }
+
     func testEverySentenceIsExactlyAsInTheNote() {
         let line = "I used to think that nobody would come to a party of mine. Then I hosted one, and everybody came to it! It was good."
         let text = "# Title\n\n" + Array(repeating: line, count: 30).joined(separator: "\n\n"), passages = Question.passages(of: note(text))

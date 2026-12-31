@@ -19,7 +19,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var key: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard !arguments.contains("--reset") || arguments.contains("--related") else { return nil }
-        return Bundle.main.url(forResource: "Key/typesafe-key", withExtension: nil).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        // A key built into the app is only used until one is entered.
+        return SavedKey.typeSafe.value ?? Bundle.main.url(forResource: "Key/typesafe-key", withExtension: nil).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }
 
     private var asker: Asker {

@@ -39,6 +39,7 @@ public enum AppMenu {
         menu("Offshoot", [
             item("About Offshoot", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             own("Claude API Key…", #selector(Workspace.enterClaudeKey)),
+            own("TypeSafe API Key…", #selector(Workspace.enterTypeSafeKey)),
             .separator(),
             item("Hide Offshoot", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

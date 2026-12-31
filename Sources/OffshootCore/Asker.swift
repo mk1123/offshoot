@@ -37,7 +37,7 @@ public final class Asker {
 
     public convenience init() {
         let session = URLSession(configuration: .ephemeral)
-        self.init(key: { ClaudeKey.saved }) { request in
+        self.init(key: { SavedKey.claude.value }) { request in
             let (data, response) = try await session.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         }
@@ -97,24 +97,5 @@ public final class Asker {
         do { reply = try await send(try Self.request(note: note, line: line, asked: asked, key: key)) }
         catch is CancellationError { throw CancellationError() } catch { throw Failure.offline }
         return try Self.question(in: reply.0, status: reply.1)
-    }
-}
-
-/// The writer's Claude API key, in the Keychain of this device.
-public enum ClaudeKey {
-    private static let item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.mkhattar.offshoot.claude", kSecAttrAccount: "api-key"]
-
-    public static var saved: String? {
-        var found: CFTypeRef?
-        guard SecItemCopyMatching(item.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found) == errSecSuccess else { return nil }
-        return (found as? Data).map { String(decoding: $0, as: UTF8.self) }
-    }
-
-    /// Saves a key, or removes it when there is none. Returns whether that worked.
-    @discardableResult
-    public static func save(_ key: String) -> Bool {
-        SecItemDelete(item as CFDictionary)
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        return key.isEmpty || SecItemAdd(item.merging([kSecValueData: Data(key.utf8), kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 }

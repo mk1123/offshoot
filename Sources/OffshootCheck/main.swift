@@ -108,7 +108,7 @@ func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) 
 // Types each search in a file ({"key": "search"}) with the real service, on the copy of a folder given with --notes, and saves the answers.
 if let place = CommandLine.arguments.firstIndex(of: "--related") {
     let searches = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[place + 1])))
-    let key = try String(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("Offshoot/typesafe-key"), encoding: .utf8)
+    let key = try String(contentsOf: project.appendingPathComponent("Phone/Key/typesafe-key"), encoding: .utf8)
     workspace.close()
     workspace = try Workspace(folder: folder, defaults: defaults, related: RelatedSearch(key: key)); app.mainMenu = AppMenu.make(for: workspace)
     window.setFrameOrigin(NSPoint(x: -4000, y: 0)); window.orderFrontRegardless()
@@ -2896,7 +2896,8 @@ do {
     search("shower")
     check("text matches are listed at once", Set(titles()) == ["Long showers", "Out of reach"] && related.list.headings.isEmpty, "\(titles())")
     let matches = titles(), chosen = related.list.selectedRow
-    wait(0.6)
+    let latest = Date().addingTimeInterval(RelatedSearch.limit + 1) // a busy Mac takes longer, and the search itself ends at its limit
+    repeat { wait(0.05) } while related.related.state == .searching && Date() < latest
     check("related notes are added below", titles() == matches + ["Board games", "Letters", "Weekly plan"] && related.list.headings == ["Related", "Possibly related"], "\(titles()) \(related.list.headings)")
     check("the selection stays when they arrive", related.list.selectedRow == chosen)
     related.list.select(row: matches.count - 1); related.selectNext(nil)
@@ -2921,6 +2922,9 @@ do {
     // Claude's question
     final class Asked: @unchecked Sendable { var count = 0 }
     let asked = Asked()
+    let keyItem = app.mainMenu!.items.first!.submenu!.items.first { $0.title == "TypeSafe API Key…" }
+    let keySheet = Workspace.keyAlert("Your TypeSafe API key", .typeSafe)
+    check("the TypeSafe key can be entered from the menu, hidden as it is typed", keyItem?.action == #selector(Workspace.enterTypeSafeKey) && keySheet.alert.informativeText.contains("#private") && keySheet.alert.accessoryView === keySheet.field)
     let asking = try Workspace(folder: folder, defaults: UserDefaults(suiteName: suite + "-asking")!, asker: Asker(key: { "key" }) { request in
         asked.count += 1
         let text = "What were you doing the last time a list calmed you, before you had done anything on it? (\(asked.count))"

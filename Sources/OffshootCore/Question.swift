@@ -42,7 +42,9 @@ public enum Question {
     private static let highlight = pattern(#"\[View Highlight\]\("#)
     private static let sentenceEnd = pattern(#"(?<=[.!?])\s+(?=[A-Z"“(\[])"#)
 
+    /// None for a private note.
     static func passages(of note: Note) -> [Passage] {
+        guard !Tag.isOn(note.text, "#private") else { return [] }
         let ns = note.text as NSString
         var pieces: [[NSRange]] = [], isCallout = false
         ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in

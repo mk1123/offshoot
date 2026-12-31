@@ -14,17 +14,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let zettel = home.appendingPathComponent("Dropbox/zettel")
         let saved = UserDefaults.standard.string(forKey: "folder").map { URL(fileURLWithPath: $0) }
         let folder = saved ?? (FileManager.default.fileExists(atPath: zettel.path) ? zettel : home.appendingPathComponent("Offshoot"))
+        Self.moveKey()
         guard open(folder.resolvingSymlinksInPath()) else { return NSApp.terminate(nil) }
         waiting.forEach(workspace.open)
         waiting = []
     }
 
-    /// For finding related notes. Without the file, only text is searched.
-    private static let key = try? String(contentsOf: URL.applicationSupportDirectory.appendingPathComponent("Offshoot/typesafe-key"), encoding: .utf8)
+    /// The TypeSafe key used to be a file. It moves to the Keychain, where a key entered in the app goes.
+    private static func moveKey() {
+        let file = URL.applicationSupportDirectory.appendingPathComponent("Offshoot/typesafe-key")
+        guard let key = try? String(contentsOf: file, encoding: .utf8), SavedKey.typeSafe.value != nil || SavedKey.typeSafe.save(key) else { return }
+        try? FileManager.default.removeItem(at: file)
+    }
 
     private func open(_ folder: URL) -> Bool {
         do {
-            let next = try Workspace(folder: folder, related: RelatedSearch(key: Self.key), asker: Asker())
+            let next = try Workspace(folder: folder, related: RelatedSearch(key: SavedKey.typeSafe.value), asker: Asker())
             workspace?.close()
             Publisher.removeOldPreviews()
             next.publisher = Self.publisher()

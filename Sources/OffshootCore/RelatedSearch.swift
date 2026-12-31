@@ -26,31 +26,49 @@ public final class RelatedSearch {
     public private(set) var duration: TimeInterval = 0
     public var onChange: (() -> Void)?
 
-    private let send: Send?
-    private let connect: (() -> Void)?
+    private var send: Send?
+    private var connect: (() -> Void)?
     private let prepared = Prepared()
     private var task: Task<Void, Never>?
     private var asked = 0
 
     public init(send: Send?, connect: (() -> Void)? = nil) { (self.send, self.connect) = (send, connect) }
 
-    /// Without a key nothing is ever asked.
     public convenience init(key: String?) {
-        guard let key = key?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { self.init(send: nil); return }
+        self.init(send: nil)
+        use(key: key)
+    }
+
+    private static let base = URL(string: "https://api.typesafe.ai/v1/")!
+
+    /// Whether TypeSafe takes this key. Nil when it could not be asked.
+    public static func accepts(_ key: String) async -> Bool? {
+        var request = URLRequest(url: base.appendingPathComponent("models"), timeoutInterval: 10)
+        request.setValue("Bearer " + key.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "Authorization")
+        guard let status = (try? await URLSession(configuration: .ephemeral).data(for: request).1 as? HTTPURLResponse)?.statusCode else { return nil }
+        return status == 200 ? true : [401, 403].contains(status) ? false : nil
+    }
+
+    /// Searches with this key from now on. Without a key nothing is ever asked.
+    public func use(key: String?) {
+        clear()
+        (send, connect) = (nil, nil)
+        guard let key = key?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpAdditionalHeaders = ["Authorization": "Bearer " + key, "Content-Type": "application/json"]
         configuration.timeoutIntervalForRequest = 5
         // One connection carries all requests together. Many connections are slower.
         configuration.httpMaximumConnectionsPerHost = 1
         let session = URLSession(configuration: configuration)
-        let base = URL(string: "https://api.typesafe.ai/v1/")!
-        self.init(send: { body in
+        let base = Self.base
+        send = { body in
             var request = URLRequest(url: base.appendingPathComponent("systemone"))
             request.httpMethod = "POST"
             request.httpBody = body
             let (data, response) = try await session.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        }, connect: { session.dataTask(with: base.appendingPathComponent("models")).resume() })
+        }
+        connect = { session.dataTask(with: base.appendingPathComponent("models")).resume() }
     }
 
     /// Opens the connection ahead of the first search. Sends nothing about the notes.
