@@ -22,7 +22,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     private var places: [String: (caret: NSRange, scroll: CGPoint)] = [:]
 
     private let shared: NotesFolder?
-    private let related: RelatedSearch
+    let related: RelatedSearch
     let asker: Asker
     let question = QuestionCard()
     var questionTask: Task<Void, Never>?
