@@ -425,6 +425,42 @@ final class PhoneTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".offshoot") }.count, 2, "sharing it again opens the same note")
     }
 
+    func testSharingAPageFromSafari() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "# Other\n\nWords.\n".write(to: folder.appendingPathComponent("Other.offshoot"), atomically: true, encoding: .utf8)
+        app.terminate()
+        app.launchArguments = ["-test-folder", folder.path]
+        app.launch()
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.launch()
+        safari.open(URL(string: "https://example.com/")!)
+        XCTAssertTrue(safari.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This domain'")).firstMatch.waitForExistence(timeout: 20))
+        func shootScreen(_ name: String) { let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot) }
+        shootScreen("safari")
+        var share = safari.buttons["ShareButton"].firstMatch
+        if !share.waitForExistence(timeout: 3) {
+            let more = safari.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'more' OR label CONTAINS[c] 'more'")).firstMatch
+            if more.exists { more.tap() }
+            share = safari.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        }
+        XCTAssertTrue(share.waitForExistence(timeout: 5), safari.debugDescription)
+        share.tap()
+        sleep(2)
+        shootScreen("sheet")
+        let offshoot = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Offshoot'")).firstMatch
+        XCTAssertTrue(offshoot.waitForExistence(timeout: 8), "Offshoot is in the Share menu")
+        offshoot.tap()
+        sleep(3)
+        shootScreen("shared")
+        let opened = app.wait(for: .runningForeground, timeout: 3)
+        if !opened { app.activate() }
+        XCTAssertTrue(app.buttons["Close page"].waitForExistence(timeout: 15), "the page opens in Offshoot")
+        shootScreen("arrived")
+        XCTAssertTrue(opened, "Offshoot opens by itself")
+    }
+
     func testTheMenuOnTheTitle() {
         open("Letters")
         choose("Rename…")
