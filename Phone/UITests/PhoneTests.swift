@@ -288,6 +288,14 @@ final class PhoneTests: XCTestCase {
         let choice = app.buttons["Quiet cafés"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         shoot("link")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        let (first, second) = (app.buttons["Third places"], app.buttons["Quiet cafés"])
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.frame.minX, second.frame.minX, "the notes are listed one below the other")
+        XCTAssertNotEqual(first.frame.minY, second.frame.minY)
+        XCTAssertLessThan(max(first.frame.maxY, second.frame.maxY), app.keyboards.firstMatch.frame.minY)
+        shoot("links")
+        app.typeText("quiet")
         choice.tap()
         waitFor("[[ links to a note") { self.text.contains("[[Quiet cafés]]") }
         shoot("writing")
@@ -351,6 +359,18 @@ final class PhoneTests: XCTestCase {
         let item = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", action, action + ", ")).firstMatch // a second line is read after a comma
         XCTAssertTrue(item.waitForExistence(timeout: 5), action)
         item.tap()
+    }
+
+    func testEditingTheTitleLineRenamesTheNote() {
+        open("Letters")
+        note.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 300, dy: 28)).tap() // the end of the title
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" home")
+        waitFor("the title is edited") { self.text.hasPrefix("# Letters home\n") }
+        XCTAssertEqual(title.label, "Letters", "the name waits until the title line is left")
+        app.buttons["Hide keyboard"].tap()
+        waitFor("the note takes its new name") { self.title.label == "Letters home" }
+        shoot("title")
     }
 
     func testTheMenuOnTheTitle() {

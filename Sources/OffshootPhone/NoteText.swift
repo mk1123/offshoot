@@ -27,6 +27,8 @@ final class NoteText: UITextView, UITextViewDelegate {
     /// The text whose versions are listed or being written.
     var passage: NSRange? { didSet { if passage != oldValue { highlight.setNeedsDisplay() } } }
     private lazy var history = NoteUndo(view: self)
+    /// Height of the list of notes to link to, which lies over the text above the keyboard.
+    var coveredByList: CGFloat = 0 { didSet { if coveredByList != oldValue { contentInset.bottom += coveredByList - oldValue; showCaret() } } }
     private var isShowing = false
     private var link: Link?
     private var website: URL?
@@ -135,7 +137,7 @@ final class NoteText: UITextView, UITextViewDelegate {
         let covered = isHiding ? 0 : max(0, bottom - window.convert(keyboard, from: window.screen.coordinateSpace).minY - safeAreaInsets.bottom)
         let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
         UIView.animate(withDuration: duration, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            self.contentInset.bottom = covered
+            self.contentInset.bottom = covered + self.coveredByList
             self.verticalScrollIndicatorInsets.bottom = covered
             if isHiding { self.contentOffset.y = min(self.contentOffset.y, max(-self.adjustedContentInset.top, self.contentSize.height + self.adjustedContentInset.bottom - self.bounds.height)) }
             self.showCaret()

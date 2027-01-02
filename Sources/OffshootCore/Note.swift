@@ -150,7 +150,7 @@ public enum Markdown {
     }
 
     /// The text of the note's first `#` heading.
-    static func headingText(of text: String) -> NSRange? {
+    public static func headingText(of text: String) -> NSRange? {
         let start = frontMatter(of: text).map(NSMaxRange) ?? 0
         return heading.firstMatch(in: text, range: NSRange(location: start, length: (text as NSString).length - start))?.range(at: 1)
     }

@@ -48,13 +48,11 @@ final class BottomBar: UIView {
     }
 }
 
-/// Sits above the keyboard, and shows what is slow to type. With text selected it shows what can be done to that text,
-/// and while a `[[` link is being typed, notes to link to.
+/// Sits above the keyboard, and shows what is slow to type. With text selected it shows what can be done to that text.
 final class KeyBar: UIInputView {
     private weak var owner: PhoneController?
     private let keys = UIStackView()
     private let selection = UIStackView()
-    private let choices = UIStackView()
     private let inward = glassButton("increase.indent", label: "Indent"), outward = glassButton("decrease.indent", label: "Outdent"), undo = glassButton("arrow.uturn.backward", label: "Undo")
     private var hasSelection = false
     /// Shown while typing only when the caret is in text that has versions, or is faded.
@@ -62,7 +60,6 @@ final class KeyBar: UIInputView {
     private let writing = UIStackView()
     /// Whether a new version is being written, which has its own two buttons.
     var isWriting = false { didSet { if isWriting != oldValue { arrange() } } }
-    private let choiceScroll = UIScrollView()
 
     init(owner: PhoneController) {
         self.owner = owner
@@ -96,10 +93,6 @@ final class KeyBar: UIInputView {
         for stack in [keys, selection] { stack.spacing = 7 }
         selection.isHidden = true
         addSubview(selection)
-        choices.spacing = 7
-        choiceScroll.showsHorizontalScrollIndicator = false
-        choiceScroll.addSubview(choices)
-        choiceScroll.isHidden = true
         let label = UILabel()
         label.attributedText = NSAttributedString(string: "New version", attributes: [.font: Theme.font(13), .foregroundColor: Theme.secondary])
         label.textAlignment = .center
@@ -111,9 +104,8 @@ final class KeyBar: UIInputView {
         [cancel, label, done].forEach(writing.addArrangedSubview)
         writing.isHidden = true
         addSubview(writing)
-        for view in [keys, selection, choiceScroll, choices, writing] { view.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [keys, selection, writing] { view.translatesAutoresizingMaskIntoConstraints = false }
         addSubview(keys)
-        addSubview(choiceScroll)
         NSLayoutConstraint.activate([
             keys.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), keys.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             keys.centerYAnchor.constraint(equalTo: centerYAnchor), keys.heightAnchor.constraint(equalToConstant: 42),
@@ -121,23 +113,15 @@ final class KeyBar: UIInputView {
             selection.centerYAnchor.constraint(equalTo: centerYAnchor), selection.heightAnchor.constraint(equalToConstant: 42),
             writing.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), writing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             writing.centerYAnchor.constraint(equalTo: centerYAnchor), writing.heightAnchor.constraint(equalToConstant: 42),
-            choiceScroll.leadingAnchor.constraint(equalTo: leadingAnchor), choiceScroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            choiceScroll.centerYAnchor.constraint(equalTo: centerYAnchor), choiceScroll.heightAnchor.constraint(equalToConstant: 42),
-            choices.leadingAnchor.constraint(equalTo: choiceScroll.contentLayoutGuide.leadingAnchor, constant: 10),
-            choices.trailingAnchor.constraint(equalTo: choiceScroll.contentLayoutGuide.trailingAnchor, constant: -10),
-            choices.topAnchor.constraint(equalTo: choiceScroll.contentLayoutGuide.topAnchor), choices.bottomAnchor.constraint(equalTo: choiceScroll.contentLayoutGuide.bottomAnchor),
-            choices.heightAnchor.constraint(equalTo: choiceScroll.heightAnchor),
         ])
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func arrange() {
-        let hasChoices = !choices.arrangedSubviews.isEmpty
-        choiceScroll.isHidden = !hasChoices
-        keys.isHidden = hasChoices || isWriting || hasSelection
-        selection.isHidden = hasChoices || isWriting || !hasSelection
-        writing.isHidden = hasChoices || !isWriting
+        keys.isHidden = isWriting || hasSelection
+        selection.isHidden = isWriting || !hasSelection
+        writing.isHidden = !isWriting
     }
 
     /// What the buttons can do at the caret now.
@@ -148,19 +132,62 @@ final class KeyBar: UIInputView {
         self.hasSelection = hasSelection
         arrange()
     }
+}
+
+/// Notes to link to, one below the other above the keyboard, while a `[[` link is being typed.
+final class LinkList: UIView {
+    private static let row: CGFloat = 44, mostRows: CGFloat = 4.5 // half a row shows that there are more
+    private let scroll = UIScrollView(), rows = UIStackView()
+    private var shown: [Choice] = []
+    private lazy var tall = heightAnchor.constraint(equalToConstant: 0)
+    var onChoose: ((Choice) -> Void)?
+    var height: CGFloat { tall.constant }
+
+    init() {
+        super.init(frame: .zero)
+        let glass = UIVisualEffectView(effect: UIGlassEffect())
+        glass.layer.cornerRadius = 22
+        glass.clipsToBounds = true
+        rows.axis = .vertical
+        scroll.addSubview(rows)
+        addSubview(glass)
+        glass.contentView.addSubview(scroll)
+        for (child, parent) in [(glass as UIView, self as UIView), (scroll, glass.contentView)] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([child.leadingAnchor.constraint(equalTo: parent.leadingAnchor), child.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                                         child.topAnchor.constraint(equalTo: parent.topAnchor), child.bottomAnchor.constraint(equalTo: parent.bottomAnchor)])
+        }
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        let content = scroll.contentLayoutGuide
+        NSLayoutConstraint.activate([rows.leadingAnchor.constraint(equalTo: content.leadingAnchor), rows.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+                                     rows.topAnchor.constraint(equalTo: content.topAnchor), rows.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+                                     rows.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor), tall])
+        accessibilityIdentifier = "links"
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
 
     func show(_ found: [Choice]) {
-        choices.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        guard found != shown else { return }
+        shown = found
+        rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for choice in found {
             let title = switch choice { case .note(_, let title, _): title; case .create(let title): "Create “\(title)”" }
-            let button = UIButton(configuration: .glass())
-            button.configuration?.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: Theme.font(13, .medium)]))
-            if case .create = choice { button.configuration?.baseForegroundColor = Theme.accent } else { button.configuration?.baseForegroundColor = Theme.text }
-            button.addAction(UIAction { [weak self] _ in self?.owner?.accept(choice) }, for: .primaryActionTriggered)
-            choices.addArrangedSubview(button)
+            var look = UIButton.Configuration.plain()
+            look.attributedTitle = AttributedString(title, attributes: AttributeContainer([.font: Theme.font(14)]))
+            look.titleLineBreakMode = .byTruncatingTail
+            look.contentInsets = .init(top: 0, leading: 18, bottom: 0, trailing: 18)
+            if case .create = choice { look.baseForegroundColor = Theme.accent } else { look.baseForegroundColor = Theme.text }
+            let button = UIButton(configuration: look)
+            button.contentHorizontalAlignment = .leading
+            button.heightAnchor.constraint(equalToConstant: Self.row).isActive = true
+            button.addAction(UIAction { [weak self] _ in self?.onChoose?(choice) }, for: .primaryActionTriggered)
+            rows.addArrangedSubview(button)
         }
-        choiceScroll.contentOffset = .zero
-        arrange()
+        tall.constant = min(CGFloat(found.count), Self.mostRows) * Self.row
+        scroll.contentOffset = .zero
+        isHidden = found.isEmpty
     }
 }
 #endif

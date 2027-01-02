@@ -18,6 +18,9 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     private let shade = UIView()
     private lazy var pull = UIPanGestureRecognizer(target: self, action: #selector(pulled))
     private lazy var keys = KeyBar(owner: self)
+    private let linkList = LinkList()
+    /// The title line was edited, so the note takes its name from it once the caret leaves that line.
+    private var hasEditedTitle = false
     private var saveTimer: Timer?
     private var places: [String: (caret: NSRange, scroll: CGPoint)] = [:]
 
@@ -79,6 +82,11 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         aboveBar.priority = .defaultHigh // while the keyboard is up, the question stays above that instead
         NSLayoutConstraint.activate([question.leadingAnchor.constraint(equalTo: bar.leadingAnchor), question.trailingAnchor.constraint(equalTo: bar.trailingAnchor), aboveBar,
                                      question.bottomAnchor.constraint(lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor, constant: -12)])
+        linkList.onChoose = { [weak self] in self?.accept($0) }
+        linkList.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(linkList)
+        NSLayoutConstraint.activate([linkList.leadingAnchor.constraint(equalTo: bar.leadingAnchor), linkList.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+                                     linkList.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -8)])
         bar.list.addAction(UIAction { [weak self] _ in self?.find(typing: false) }, for: .primaryActionTriggered)
         bar.title.addAction(UIAction { [weak self] _ in self?.find(typing: true) }, for: .primaryActionTriggered)
         bar.new.addAction(UIAction { [weak self] _ in self?.newNote() }, for: .primaryActionTriggered)
@@ -181,6 +189,8 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         passage = nil
         places[file] = (page.selectedRange, page.contentOffset)
         page.resignFirstResponder()
+        showLinkChoices([])
+        nameAfterTitle()
         saveNow()
         store.finishDraft(file)
         if store.discardUnusedDraft(file) {
@@ -522,7 +532,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     // MARK: Writing
 
     func noteText(_ view: NoteText, made edits: [(range: NSRange, text: String)]) {
-        let old = file
+        let old = file, title = titleLine
         let new = attempt { () -> String in
             var file = old
             let session = edits.count > 1 ? nextSession() : nil // edits made together are undone together
@@ -536,6 +546,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         } ?? old
         if passage?.writing == nil { passage = nil }
         changed(old, to: new)
+        if view.part == .body, titleLine != title { hasEditedTitle = true }
         showPassage()
         updateLinkChoices()
     }
@@ -563,10 +574,11 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     func noteText(_ view: NoteText, canUndo isRedo: Bool) -> Bool { isRedo ? store.canRedo(file) : store.canUndo(file) }
 
     func noteText(_ view: NoteText, undo isRedo: Bool) {
-        let old = file, text = store.note(old)?.page.body.text ?? ""
+        let old = file, text = store.note(old)?.page.body.text ?? "", title = titleLine
         guard let step = attempt({ try isRedo ? store.redo(old) : store.undo(old) }) ?? nil else { return }
         followPassage(from: text)
         changed(old, to: step.file)
+        if titleLine != title { hasEditedTitle = true }
         if view.part == .overflow, let content = store.note(file)?.page.overflow { view.change(to: content) }
         guard step.part == view.part else { return }
         view.selectedRange = NSRange(location: NSMaxRange(step.range), length: 0)
@@ -596,6 +608,8 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     func noteTextMovedCaret(_ view: NoteText) {
         updateLinkChoices()
         updateKeys()
+        // The caret also moves in the middle of an edit, so look once that is over.
+        if hasEditedTitle, view === page { DispatchQueue.main.async { [weak self] in self?.titleMayBeDone() } }
         guard passage?.writing != nil, view.style.edits.isEmpty else { return }
         // Moving the cursor away from the new version finishes it. The caret also moves in the middle of an edit, so look once that is over.
         DispatchQueue.main.async { [weak self] in
@@ -605,6 +619,25 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
             self.endWriting()
             if NSMaxRange(caret) <= (view.text as NSString).length { view.selectedRange = caret }
         }
+    }
+
+    private var titleLine: String? {
+        guard let text = store.note(file)?.text, let range = Markdown.headingText(of: text) else { return nil }
+        return (text as NSString).substring(with: range)
+    }
+
+    private func titleMayBeDone() {
+        guard hasEditedTitle, page.markedTextRange == nil else { return }
+        let caret = page.selectedRange
+        if let range = Markdown.headingText(of: page.text), caret.location <= NSMaxRange(range), page.isFirstResponder { return }
+        nameAfterTitle()
+    }
+
+    private func nameAfterTitle() {
+        guard hasEditedTitle else { return }
+        hasEditedTitle = false
+        let old = file
+        if let new = attempt({ try store.followHeading(old) }) ?? nil { changed(old, to: new) }
     }
 
     public func saveNow() {
@@ -655,7 +688,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     func indent(inward: Bool) { page.indent(inward: inward) }
     func toggle(_ mark: String, older: String? = nil) { page.toggle(mark, older: older) }
     func undoLast() { page.undoManager?.undo() }
-    func hideKeyboard() { endWriting(); page.resignFirstResponder() }
+    func hideKeyboard() { endWriting(); page.resignFirstResponder(); showLinkChoices([]); nameAfterTitle() }
 
     /// The selection, or the sentence at the caret.
     func fade() {
@@ -749,8 +782,13 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     }
 
     private func updateLinkChoices() {
-        guard page.selectedRange.length == 0, page.markedTextRange == nil, let link = Links.unfinished(caret: page.selectedRange.location, in: page.text) else { return keys.show([]) }
-        keys.show(store.choices(for: link.query, excluding: file, limit: 6))
+        guard page.selectedRange.length == 0, page.markedTextRange == nil, page.isFirstResponder, let link = Links.unfinished(caret: page.selectedRange.location, in: page.text) else { return showLinkChoices([]) }
+        showLinkChoices(store.choices(for: link.query, excluding: file, limit: 20))
+    }
+
+    private func showLinkChoices(_ found: [Choice]) {
+        linkList.show(found)
+        page.coveredByList = linkList.isHidden ? 0 : linkList.height + 8
     }
 
     func accept(_ choice: Choice) {

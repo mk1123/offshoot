@@ -321,6 +321,14 @@ public final class NoteStore {
         return try move(note, title: new)
     }
 
+    /// Names a note after its heading, once its heading was edited. An ID in front of the heading is not part of the name.
+    public func followHeading(_ file: String) throws -> String? {
+        guard let note = note(file), note.draft == nil, let range = Markdown.headingText(of: note.text) else { return nil }
+        var title = Note.clean((note.text as NSString).substring(with: range))
+        if let id = note.id, title.hasPrefix(id) { title = Note.clean(String(title.dropFirst(id.count))) }
+        return title.isEmpty || title == note.title ? nil : try move(note, title: title)
+    }
+
     private func move(_ note: Note, title: String) throws -> String? {
         let title = Note.clean(title)
         let stem = [note.id, title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")

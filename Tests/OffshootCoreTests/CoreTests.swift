@@ -158,6 +158,16 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(try store.settleDraftName("202402020900 Diary.md"))
     }
 
+    func testANoteTakesItsNameFromItsEditedTitleLine() throws {
+        try store.update("Loose note.txt", text: "# Tight note\n\nBody")
+        XCTAssertEqual(try store.followHeading("Loose note.txt"), "Tight note.txt")
+        XCTAssertEqual(store.note("202402020900 Diary.md")?.text.contains("[[Tight note]]"), true)
+        try store.update("202401010900 Running shoes.md", text: "# 202401010900 Trail shoes\n")
+        XCTAssertEqual(try store.followHeading("202401010900 Running shoes.md"), "202401010900 Trail shoes.md")
+        try store.update("Tight note.txt", text: "# \n\nBody")
+        XCTAssertNil(try store.followHeading("Tight note.txt"), "an empty title keeps the old name")
+    }
+
     func testDraftIsNamedAfterItsHeading() throws {
         let draft = store.createDraft()
         try store.save()
