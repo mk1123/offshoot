@@ -334,7 +334,7 @@ enum PublishedText {
 
     /// The outer items of the lists in a text, without the addresses they link to.
     static func items(_ text: String) -> [String] {
-        text.components(separatedBy: "\n").compactMap { line in
+        ChangeLog.without(text).components(separatedBy: "\n").compactMap { line in
             guard let marker = line.range(of: #"^([-*+]|\d+[.)])\s+"#, options: .regularExpression) else { return nil }
             let item = line[marker.upperBound...].replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
             return item.trimmingCharacters(in: .whitespaces)

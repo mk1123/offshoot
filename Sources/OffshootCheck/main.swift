@@ -1208,6 +1208,64 @@ func checkReading() {
     shoot("107-list", dark: false)
     press("1", [.command]); wait(0.1)
 }
+/// Adding to a note's change log, with and without Claude.
+func checkChangeLog() {
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent("offshoot-log-\(UUID().uuidString)"), name = suite + "-log"
+    try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    for (file, text) in [("Games", "# Games\n\n- Cups\n- Foxes\n\n#place/lists\n"), ("Rain", "# Rain\n\nI dislike rain.\n")] { try! text.write(to: place.appendingPathComponent(file + ".offshoot"), atomically: true, encoding: .utf8) }
+    final class Sent: @unchecked Sendable { var count = 0; var fails = false }
+    let sent = Sent()
+    let space = try! Workspace(folder: place, defaults: UserDefaults(suiteName: name)!, asker: Asker(key: { "key" }) { _ in
+        sent.count += 1
+        if sent.fails { throw URLError(.notConnectedToInternet) }
+        return (try JSONSerialization.data(withJSONObject: ["content": [["type": "text", "text": "Before: \"I dislike rain\". Now: I walk in it."]]]), 200)
+    })
+    space.window.setFrameOrigin(NSPoint(x: -4000, y: 0)); space.window.orderFrontRegardless()
+    try! space.store.keepFirstCopies()
+    func go(_ note: String) { space.textView(space.focused.text, openLink: note, beside: false); wait(0.1) }
+    var text: String { space.focused.text.string }
+    func put(_ old: String, _ new: String) { space.focused.text.replace((text as NSString).range(of: old), with: new); wait(0.1) }
+    go("Games")
+    let start = text
+    space.addToChangeLog(nil)
+    check("a note that did not change gets no entry", text == start)
+    put("- Foxes", "- Foxes\n- Harbour")
+    let listed = text
+    space.addToChangeLog(nil); wait(0.1)
+    check("a changed list gets an entry above its tags, without Claude", text.contains("## Change log\n\n- *") && text.hasSuffix("    - Added: Harbour\n\n#place/lists\n") && sent.count == 0, text)
+    check("the caret is at the end of the entry", (text as NSString).substring(to: space.focused.text.selectedRange().location).hasSuffix("Added: Harbour"))
+    space.focused.text.undo(nil); wait(0.1)
+    check("one undo takes the whole entry back", text == listed, text)
+    go("Rain")
+    put("I dislike rain.", "I walk in it now.")
+    space.addToChangeLog(nil); wait(0.4)
+    check("Claude words what was rewritten", text.hasSuffix("    - Before: \"I dislike rain\". Now: I walk in it.\n") && sent.count == 1 && space.questionCard.isHidden, text)
+    for dark in [false, true] {
+        space.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); wait(0.3)
+        let view = space.window.contentView!, image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        try! image.representation(using: .png, properties: [:])!.write(to: output.appendingPathComponent(dark ? "95-log.png" : "95-log-light.png"))
+    }
+    sent.fails = true
+    put("I walk in it now.", "I stay in.")
+    space.addToChangeLog(nil); wait(0.4)
+    check("without internet the older wording is kept", text.contains("    - Before: \"I walk in it now.\""), text)
+    sent.fails = false
+    put("I stay in.", "I go out again.")
+    let before = text
+    space.addToChangeLog(nil)
+    check("Escape stops it", space.textView(space.focused.text, handles: #selector(NSResponder.cancelOperation)))
+    wait(0.4)
+    check("and then nothing is written", text == before, text)
+    put("I go out again.", "I go out again. #private")
+    let count = sent.count
+    space.addToChangeLog(nil); wait(0.3)
+    check("a private note is never sent", sent.count == count && text.contains("Before: \"I stay in.\""), text)
+    space.close()
+    UserDefaults.standard.removePersistentDomain(forName: name)
+    try? FileManager.default.removeItem(at: place)
+}
+if CommandLine.arguments.contains("--changelog") { checkChangeLog(); finish() }
 if CommandLine.arguments.contains("--reading") { checkReading(); finish() }
 if CommandLine.arguments.contains("--opening") { checkOpening(); finish() }
 if CommandLine.arguments.contains("--recent") { checkRecent(); finish() }
@@ -2950,6 +3008,7 @@ do {
     check("a question that comes after it was closed stays away", asking.questionCard.isHidden)
     asking.close()
     UserDefaults.standard.removePersistentDomain(forName: suite + "-asking")
+    checkChangeLog()
 }
 
 do { // Publishing, to a made-up website folder

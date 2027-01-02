@@ -59,17 +59,21 @@ public final class Asker {
         }
     }
 
-    static func request(note: String, line: String, asked: [String], key: String) throws -> URLRequest {
+    private static func request(_ instructions: String, _ words: String, key: String) throws -> URLRequest {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        var words = "<note>\n\(note)\n</note>\n\n<line>\n\(line)\n</line>"
-        if !asked.isEmpty { words += "\n\n<already_asked>\n\(asked.joined(separator: "\n"))\n</already_asked>\n\nAsk about something else this time." }
         request.httpBody = try JSONSerialization.data(withJSONObject: ["model": model, "max_tokens": 4000, "output_config": ["effort": "low"], "system": instructions,
                                                                        "messages": [["role": "user", "content": words]]] as [String: Any])
         return request
+    }
+
+    static func request(note: String, line: String, asked: [String], key: String) throws -> URLRequest {
+        var words = "<note>\n\(note)\n</note>\n\n<line>\n\(line)\n</line>"
+        if !asked.isEmpty { words += "\n\n<already_asked>\n\(asked.joined(separator: "\n"))\n</already_asked>\n\nAsk about something else this time." }
+        return try request(instructions, words, key: key)
     }
 
     static func question(in data: Data, status: Int) throws -> String {
@@ -92,10 +96,18 @@ public final class Asker {
 
     /// `asked` holds the questions given for this line before, so that the next one differs.
     public func ask(note: String, line: String, asked: [String] = []) async throws -> String {
+        try await reply { try Self.request(note: note, line: line, asked: asked, key: $0) }
+    }
+
+    /// The change log's lines for passages that were rewritten, or nil when Claude wrote nothing that can be used. `examples` show how the writer writes.
+    public func describe(_ changes: ChangeLog.Changes, examples: [String]) async throws -> [String]? {
+        ChangeLog.lines(in: try await reply { try Self.request(ChangeLog.instructions, ChangeLog.message(changes, examples: examples), key: $0) }, for: changes)
+    }
+
+    private func reply(to request: (String) throws -> URLRequest) async throws -> String {
         guard let key = key(), !key.isEmpty else { throw Failure.noKey }
-        let reply: (Data, Int)
-        do { reply = try await send(try Self.request(note: note, line: line, asked: asked, key: key)) }
-        catch is CancellationError { throw CancellationError() } catch { throw Failure.offline }
+        let request = try request(key), reply: (Data, Int)
+        do { reply = try await send(request) } catch is CancellationError { throw CancellationError() } catch { throw Failure.offline }
         return try Self.question(in: reply.0, status: reply.1)
     }
 }

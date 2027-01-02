@@ -19,6 +19,8 @@ public final class NoteStore {
     private let now: () -> Date
     /// Another app syncs this folder, so files are read and written through the system's file coordination.
     private let isShared: Bool
+    /// Older copies of the notes, which the change log is made from.
+    public private(set) lazy var copies = Copies(folder: folder)
 
     public init(folder: URL, isShared: Bool = false, readsNow: Bool = true, now: @escaping () -> Date = Date.init) throws {
         self.folder = folder
@@ -337,6 +339,7 @@ public final class NoteStore {
         let file = freeFile(stem, ending, replacing: note.file)
         guard file != note.file else { return nil }
         try renameOnDisk(note, to: file)
+        copies.rename(note.stem, to: Note.stem(file))
         let pointing = links(to: note)
         var moved = note
         moved.file = file

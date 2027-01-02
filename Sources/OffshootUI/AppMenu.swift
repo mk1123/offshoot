@@ -108,6 +108,7 @@ public enum AppMenu {
             own("Fade or Bring Back", #selector(Workspace.fade), "f", [.command, .shift]),
             .separator(),
             own("Ask Me a Question", #selector(Workspace.askQuestion), "a", [.command, .shift]),
+            own("Add to Change Log", #selector(Workspace.addToChangeLog), "l", [.command, .shift]),
             .separator(),
             own("Show or Hide Overflow", #selector(Workspace.toggleOverflow), "/", .option),
             own("Move Text to or from Overflow", #selector(Workspace.setAside), "x", [.command, .shift]),

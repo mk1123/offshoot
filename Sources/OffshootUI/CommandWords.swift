@@ -40,6 +40,7 @@ enum CommandWords {
         #selector(Workspace.showVersions): "alternative wording rephrase",
         #selector(Workspace.fade): "ghost grey gray dim",
         #selector(Workspace.askQuestion): "claude ai stuck",
+        #selector(Workspace.addToChangeLog): "changelog history contradict update mind",
         #selector(Workspace.toggleOverflow): "scraps cut text",
         #selector(Workspace.setAside): "scraps cut",
         #selector(Workspace.goBack): "last history",

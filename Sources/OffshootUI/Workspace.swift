@@ -2259,7 +2259,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         // A page is open alone, so these would act on a note that is out of sight.
         let needsNote = [#selector(renameNote), #selector(trashNote), #selector(copyLink), #selector(togglePin), #selector(showInFinder), #selector(exportMarkdown),
-                         #selector(toggleOverflow), #selector(toggleBacklinks), #selector(chooseTopic), #selector(chooseMove), #selector(askQuestion), #selector(nextLink), #selector(previousLink), #selector(toggleLinked), #selector(tuckQuotes), #selector(toggleGroups), #selector(toggleFaded)]
+                         #selector(toggleOverflow), #selector(toggleBacklinks), #selector(chooseTopic), #selector(chooseMove), #selector(askQuestion), #selector(addToChangeLog), #selector(nextLink), #selector(previousLink), #selector(toggleLinked), #selector(tuckQuotes), #selector(toggleGroups), #selector(toggleFaded)]
         if focused.noteState == .hidden, let action = item.action, needsNote.contains(action) { return false }
         switch item.action {
         case #selector(sortByCreated): item.state = order == .created ? .on : .off

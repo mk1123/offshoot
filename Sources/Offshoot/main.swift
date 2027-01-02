@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Publisher.removeOldPreviews()
             next.publisher = Self.publisher()
             workspace = next
+            workspace.keepFirstCopies()
         } catch {
             NSAlert(error: error).runModal()
             return false
@@ -86,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ sender: NSApplication, delegateHandlesKey key: String) -> Bool { key == "orderedDocuments" }
     @objc var orderedDocuments: [OpenNote] { workspace?.current.map { [OpenNote(name: $0.title)] } ?? [] }
 
-    func applicationDidBecomeActive(_ notification: Notification) { workspace?.reload() }
+    func applicationDidBecomeActive(_ notification: Notification) { workspace?.reload(); workspace?.keepFirstCopies() }
     func applicationWillResignActive(_ notification: Notification) { workspace?.saveNow() }
     func applicationWillTerminate(_ notification: Notification) { workspace?.close() }
 

@@ -28,6 +28,8 @@ public struct Note {
     public private(set) var title = ""
     /// Whether the note stays at the top of the list, which its `#pinned` tag says.
     public var isPinned: Bool { index.isPinned }
+    /// Whether its `#private` tag keeps it on this device.
+    public var isPrivate: Bool { Tag.isOn(page.everything, "#private") }
     /// What the note is about. A note without a topic is unfinished.
     public var topic: String? { index.topic }
     /// What the note is for.
