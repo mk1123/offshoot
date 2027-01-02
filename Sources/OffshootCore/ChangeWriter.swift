@@ -46,7 +46,7 @@ extension ChangeLog {
     }
 
     /// The lines for rewritten passages when Claude is not asked: the older wording, which the note no longer has.
-    public static func plainLines(_ changes: Changes) -> [String] {
+    static func plainLines(_ changes: Changes) -> [String] {
         changes.before.map { "Before: \"\(plain($0).replacingOccurrences(of: #"\s*\n\s*"#, with: " ", options: .regularExpression))\"" }
             + (changes.before.isEmpty ? changes.after.map { "New: " + plain($0).replacingOccurrences(of: #"\s*\n\s*"#, with: " ", options: .regularExpression) } : [])
     }

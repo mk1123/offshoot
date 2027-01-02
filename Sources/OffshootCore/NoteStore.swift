@@ -20,7 +20,7 @@ public final class NoteStore {
     /// Another app syncs this folder, so files are read and written through the system's file coordination.
     private let isShared: Bool
     /// Older copies of the notes, which the change log is made from.
-    public private(set) lazy var copies = Copies(folder: folder)
+    public private(set) lazy var copies = Copies(folder: folder, isShared: isShared)
 
     public init(folder: URL, isShared: Bool = false, readsNow: Bool = true, now: @escaping () -> Date = Date.init) throws {
         self.folder = folder
@@ -531,8 +531,12 @@ public final class NoteStore {
 
     private func write(_ text: String, to url: URL) throws {
         diskChanges += 1
-        guard isShared else { return try Self.write(text, to: url) }
-        try Self.coordinate { coordinator, error, run in
+        try Self.write(text, to: url, isShared: isShared)
+    }
+
+    static func write(_ text: String, to url: URL, isShared: Bool) throws {
+        guard isShared else { return try write(text, to: url) }
+        try coordinate { coordinator, error, run in
             coordinator.coordinate(writingItemAt: url, options: .forReplacing, error: &error) { url in run { try Self.write(text, to: url) } }
         }
     }

@@ -8,6 +8,8 @@ public enum ChangeLog {
         public var lines: [String] = []
         /// Paragraphs that are only in the older text, and only in the newer one.
         public var before: [String] = [], after: [String] = []
+        /// Whether passages were rewritten, which cannot be named exactly.
+        public var needsWords: Bool { !before.isEmpty || !after.isEmpty }
         public var isEmpty: Bool { lines.isEmpty && before.isEmpty && after.isEmpty }
     }
 

@@ -432,6 +432,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         guard let note = store.note(file) else { return [] }
         return [
             UIAction(title: "Ask Me a Question", image: UIImage(systemName: "questionmark.bubble")) { [weak self] _ in self?.askQuestion() },
+            UIAction(title: "Add to Change Log", image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in self?.addToChangeLog() },
             UIAction(title: "Overflow", image: UIImage(systemName: "tray.and.arrow.down")) { [weak self] _ in self?.showOverflow() },
             UIAction(title: note.isPinned ? "Unpin" : "Pin to Top", image: UIImage(systemName: note.isPinned ? "pin.slash" : "pin")) { [weak self] _ in self?.togglePin() },
             UIMenu(title: "Move to", subtitle: note.place.title, image: UIImage(systemName: "folder"), children: Place.allCases.map { place in
@@ -551,7 +552,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         updateLinkChoices()
     }
 
-    private func changed(_ old: String, to new: String) {
+    func changed(_ old: String, to new: String) {
         if new != old {
             visited = visited.map { $0 == old ? new : $0 }
             places[new] = places.removeValue(forKey: old)
@@ -671,7 +672,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         if let opening, store.note(opening) != nil { open(opening) }
     }
 
-    private func attempt<T>(_ work: () throws -> T) -> T? {
+    func attempt<T>(_ work: () throws -> T) -> T? {
         do { return try work() } catch is Refusal { return nil } catch {
             if presentedViewController == nil {
                 let alert = UIAlertController(title: "Your last change couldn’t be saved", message: "Offshoot will keep trying while it’s open.\n\n\(error.localizedDescription)", preferredStyle: .alert)

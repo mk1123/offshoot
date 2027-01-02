@@ -373,6 +373,24 @@ final class PhoneTests: XCTestCase {
         shoot("title")
     }
 
+    func testAddingToTheChangeLog() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("log-\(UUID().uuidString)"), copies = folder.appendingPathComponent(".changelog/Games")
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        try "# Games\n\n- Cups\n- Foxes\n".write(to: copies.appendingPathComponent("2026-12-01 100000.000.txt"), atomically: true, encoding: .utf8)
+        try "# Games\n\n- Cups\n- Harbour\n\n#place/lists\n".write(to: folder.appendingPathComponent("Games.offshoot"), atomically: true, encoding: .utf8)
+        app.terminate()
+        app.launchArguments = ["-test-folder", folder.path]
+        app.launch()
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        open("Games")
+        choose("Add to Change Log")
+        waitFor("the entry names what was added and removed, above the tags") { self.text.contains("    - Added: Harbour\n    - Removed: Foxes\n\n#place/lists") }
+        shoot("log")
+        choose("Add to Change Log")
+        waitFor("a second time there is nothing to add") { self.app.buttons["question"].label == "Nothing has changed since the last entry" }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: copies.path).count, 2, "the note is kept for the next entry")
+    }
+
     func testTheMenuOnTheTitle() {
         open("Letters")
         choose("Rename…")
