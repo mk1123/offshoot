@@ -30,6 +30,7 @@ enum CommandWords {
         #selector(Workspace.toggleBold): "strong",
         #selector(Workspace.toggleItalic): "emphasis slanted",
         #selector(Workspace.toggleStrikethrough): "cross out",
+        #selector(Workspace.addLink): "url website address hyperlink",
         #selector(Workspace.toggleWording): "version side by side compare iterate",
         #selector(Workspace.iterate): "iteration mode rewrite points outline",
         #selector(Workspace.startNextDraft): "iteration rewrite draft",

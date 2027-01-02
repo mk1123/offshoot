@@ -372,6 +372,15 @@ final class NoteTextView: NSTextView {
         make(Emphasis.toggled(mark, older: older, in: string, at: words, caret: selection.location))
     }
 
+    /// Links the selection, or the word at the caret, to the address on the clipboard. Without one the caret waits where the address goes.
+    func addLink() {
+        let selection = selectedRange(), address = WebPage.address(inLink: NSPasteboard.general.string(forType: .string) ?? "")
+        let word = selection.length > 0 ? selection : selectionRange(forProposedRange: selection, granularity: .selectByWord)
+        let words = selection.length == 0 && (string as NSString).substring(with: word).allSatisfy(\.isWhitespace) ? selection : word
+        guard let change = WebLink.adding(address, to: words, in: string) else { return Beep.play() }
+        if change.edits.isEmpty { setSelectedRange(change.selection) } else { make(change) }
+    }
+
     func selectLink(forward: Bool) {
         let links = linkRanges, caret = selectedRange()
         guard let link = forward ? links.first(where: { $0.location >= NSMaxRange(caret) }) ?? links.first

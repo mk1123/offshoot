@@ -1279,6 +1279,26 @@ func checkChangeLog() {
     UserDefaults.standard.removePersistentDomain(forName: name)
     try? FileManager.default.removeItem(at: place)
 }
+/// Option-Cmd-K on a selection.
+func checkAddingLink() {
+    workspace.newNote(nil); type("Linking\n\nA long walk home and a word"); wait(0.1)
+    let view = workspace.focused.text, board = NSPasteboard.general
+    func choose(_ words: String) { view.setSelectedRange((view.string as NSString).range(of: words)) }
+    let before = view.string
+    board.clearContents(); board.setString("https://example.com/walk", forType: .string)
+    choose("long walk"); press("k", [.command, .option]); wait(0.1)
+    check("Option-Cmd-K links the selection to the address copied", view.string.contains("A [long walk](https://example.com/walk) home"), view.string)
+    press("z", [.command]); wait(0.1)
+    check("one undo takes the link away", view.string == before, view.string)
+    board.clearContents(); board.setString("no address", forType: .string)
+    choose("long walk"); press("k", [.command, .option]); wait(0.1)
+    type("https://example.com/b"); wait(0.1)
+    check("without one, the address is typed next", view.string.contains("A [long walk](https://example.com/b) home"), view.string)
+    choose("walk]"); view.setSelectedRange(NSRange(location: view.selectedRange().location, length: 0)); press("k", [.command, .option]); wait(0.1)
+    check("in a link, it selects the address", (view.string as NSString).substring(with: view.selectedRange()) == "https://example.com/b")
+    try? workspace.store.trash(workspace.focused.file); workspace.reload(); wait(0.1)
+}
+if CommandLine.arguments.contains("--link") { checkAddingLink(); finish() }
 if CommandLine.arguments.contains("--changelog") { checkChangeLog(); finish() }
 if CommandLine.arguments.contains("--reading") { checkReading(); finish() }
 if CommandLine.arguments.contains("--opening") { checkOpening(); finish() }
@@ -2585,6 +2605,7 @@ do {
         workspace.trashNote(nil); wait(0.1)
         check("deleting the note in the search goes to the next note, and lists every note", workspace.store.note(extra.file) == nil && names == [next] && workspace.bar.query.isEmpty && workspace.store.count == total - 1 && shown.count == total - 1, "\(names) \(next) \(workspace.bar.query)")
     }
+    checkAddingLink()
     do { // Strikethrough
         workspace.textView(workspace.focused.text, openLink: "Letters", beside: false)
         let view = workspace.focused.text, before = text

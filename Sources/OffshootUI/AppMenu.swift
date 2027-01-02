@@ -87,6 +87,7 @@ public enum AppMenu {
             own("Bold", #selector(Workspace.toggleBold)),
             own("Italic", #selector(Workspace.toggleItalic), "i"),
             own("Strikethrough", #selector(Workspace.toggleStrikethrough), "x", [.command, .option]),
+            own("Add Link", #selector(Workspace.addLink), "k", [.command, .option]),
             .separator(),
             item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),

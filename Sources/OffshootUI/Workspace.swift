@@ -2223,6 +2223,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
 
     @objc public func toggleBold(_ sender: Any?) { editingText?.toggle("*", older: "**") }
     @objc public func toggleItalic(_ sender: Any?) { editingText?.toggle("_") }
+    @objc public func addLink(_ sender: Any?) { if let editingText { editingText.addLink() } else { Beep.play() } }
     @objc public func toggleStrikethrough(_ sender: Any?) { if versions == nil, focused.part == .points { crossOutPoints() } else { editingText?.toggle("~~") } }
 
     /// Set by the app. Without it there is nowhere to publish to.
@@ -2309,7 +2310,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
         case #selector(publishNote), #selector(unpublishNote): return validatePublishing(item)
         case #selector(quoteFromPage): return focused.web?.hasFocus == true
         // These act on the note's caret, which is out of mind while reading the page.
-        case #selector(showVersions), #selector(keepVersion), #selector(fade), #selector(setAside), #selector(toggleBold), #selector(toggleItalic), #selector(toggleStrikethrough),
+        case #selector(showVersions), #selector(keepVersion), #selector(fade), #selector(setAside), #selector(toggleBold), #selector(toggleItalic), #selector(toggleStrikethrough), #selector(addLink),
              #selector(openLink), #selector(openHere):
             return focused.web?.hasFocus != true
         case #selector(openBeside):
