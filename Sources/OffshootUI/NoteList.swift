@@ -40,6 +40,7 @@ final class NoteList: NSView, NSTableViewDataSource, NSTableViewDelegate {
         table.action = #selector(clicked)
         table.menu = NSMenu()
         table.fill = { [weak self] in self?.fill($0, row: $1) }
+        table.mark = { [weak self] row in guard let self, let index = self.note(at: row) else { return false }; return self.onMark?(self.notes[index].file) ?? false }
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -60,6 +61,11 @@ final class NoteList: NSView, NSTableViewDataSource, NSTableViewDelegate {
         table.tableColumns[0].width = bounds.width
         if isNew, !answers.isEmpty { table.noteHeightOfRows(withIndexesChanged: IndexSet(rows.indices)) }
     }
+
+    /// Notes that a new note will link to.
+    var marked: [String] = [] { didSet { if marked != oldValue { for row in rows.indices { (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NoteRow)?.isMarked = note(at: row).map { marked.contains(notes[$0].file) } ?? false } } } }
+    /// Option-click on a note, while it marks notes. Returns false when it selects them instead.
+    var onMark: ((String) -> Bool)?
 
     /// Sentences shown in full below the names of their notes. Set before the notes are.
     var answers: [String: Question.Answer] = [:]
@@ -167,6 +173,7 @@ final class NoteList: NSView, NSTableViewDataSource, NSTableViewDelegate {
         view.identifier = id
         view.note = note(at: row).map { notes[$0] }
         view.answer = view.note.flatMap { answers[$0.file]?.words }
+        view.isMarked = view.note.map { marked.contains($0.file) } ?? false
         view.isPublished = view.note.map { published.contains($0.file) } ?? false
         return view
     }
@@ -177,10 +184,12 @@ final class NoteList: NSView, NSTableViewDataSource, NSTableViewDelegate {
 /// Fills its menu for the row under the pointer.
 private final class Table: NSTableView {
     var fill: ((NSMenu, _ row: Int) -> Void)?
+    var mark: ((_ row: Int) -> Bool)?
     /// Option-click adds a row to the selection or takes it out. Command-click opens a note beside.
     override func mouseDown(with event: NSEvent) {
         let row = row(at: convert(event.locationInWindow, from: nil))
         guard event.modifierFlags.intersection([.option, .shift, .command]) == .option, row >= 0, delegate?.tableView?(self, shouldSelectRow: row) == true else { return super.mouseDown(with: event) }
+        if mark?(row) == true { return }
         if selectedRowIndexes.contains(row) { deselectRow(row) } else { selectRowIndexes([row], byExtendingSelection: true) }
     }
 
@@ -236,6 +245,7 @@ private final class HeadingRow: NSView {
 private final class NoteRow: NSView {
     var note: Note? { didSet { needsDisplay = true } }
     var isPublished = false { didSet { needsDisplay = true } }
+    var isMarked = false { didSet { needsDisplay = true } }
     var answer: String? { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
 
@@ -261,15 +271,18 @@ private final class NoteRow: NSView {
                                     attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
         }
         line(note.title.isEmpty ? note.file : note.title, Theme.font(13, .medium), Theme.text, y: 7)
+        if let answer { Self.words(answer).draw(with: NSRect(x: 20, y: 45, width: bounds.width - 40, height: bounds.height - 49), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine]) }
         func mark(_ symbol: String, y: CGFloat) {
             guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 8, weight: .regular).applying(.init(paletteColors: [Theme.secondary]))) else { return }
             image.draw(in: NSRect(x: bounds.width - 13 - image.size.width / 2, y: y, width: image.size.width, height: image.size.height))
+        }
+        if isMarked, let image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: "Will be linked")?.withSymbolConfiguration(.init(pointSize: 13, weight: .medium).applying(.init(paletteColors: [Theme.background, Theme.accent]))) {
+            return image.draw(in: NSRect(x: bounds.width - 16 - image.size.width / 2, y: (Theme.rowHeight - image.size.height) / 2, width: image.size.width, height: image.size.height))
         }
         if note.isPinned { mark("pin.fill", y: 10) }
         if isPublished { mark("globe", y: note.isPinned ? 27 : 10) }
         let day = note.created
         let date = "\(day.prefix(4))-\(day.dropFirst(4).prefix(2))-\(day.dropFirst(6).prefix(2))  "
         line(date + (answer == nil ? note.preview : ""), Theme.font(12), Theme.secondary, y: 25)
-        if let answer { Self.words(answer).draw(with: NSRect(x: 20, y: 45, width: bounds.width - 40, height: bounds.height - 49), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine]) }
     }
 }

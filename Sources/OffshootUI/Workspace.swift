@@ -161,6 +161,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
         (root.help.target, root.help.action) = (self, #selector(showShortcuts))
         bar.onKey = { [weak self] in self?.searchKey($0) }
         list.onMenu = { [weak self] in self?.actions(for: $0) ?? [] }
+        list.onMark = { [weak self] in self?.mark($0) ?? false }
         list.onFold = { [weak self] in self?.fold($0) }
         list.onClick = { [weak self] note, beside in guard let self else { return }
             let target = self.store.linked(self.bar.query)
@@ -182,7 +183,17 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
             return store.groups(in: place, byTopic: isGrouped, order: order)
         }
         if Question.applies(to: query) { return Question.groups(matching: store.listed(bar.query, order: order), answers: answers, in: store) }
-        return Related.groups(query, matching: store.listed(bar.query, order: order), answers: related.query == query ? related.answers : [:], in: store)
+        return Related.groups(query, matching: store.listed(bar.query, order: order), answers: related.query == query ? related.answers : [:], ideas: related.query == query ? related.ideas : [:], in: store)
+    }
+
+    /// Whether Return can make a note of the search, so that notes can be marked for it to link to.
+    private var canMark: Bool { bar.isActive && Search.couldBeTitle(bar.query) && !Question.applies(to: bar.query) && WebPage.address(in: bar.query) == nil && newPane == nil }
+
+    private func mark(_ file: String) -> Bool {
+        guard canMark else { return false }
+        if let index = list.marked.firstIndex(of: file) { list.marked.remove(at: index) } else { list.marked.append(file) }
+        updateHint()
+        return true
     }
 
     /// What notes say in answer to the question in the search.
@@ -215,6 +226,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
     }
 
     private func searchChanged() {
+        if bar.query.allSatisfy(\.isWhitespace) { list.marked = [] }
         hideLinks()
         related.search(bar.query) { store.find("", order: .created) }
         list.answers = answers
@@ -227,7 +239,11 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
     private func updateHint() {
         placeBar.shown = bar.query.allSatisfy(\.isWhitespace) ? place : nil
         let count = "\(list.total) \(list.total == 1 ? "note" : "notes")" + (related.remark.map { "  ·  " + $0 } ?? "")
-        if bar.isActive, list.selectedRow == nil, WebPage.address(in: bar.query) != nil {
+        if canMark, !list.marked.isEmpty {
+            bar.setHint("↩ create, linked to \(Topic.notes(list.marked.count))", isCreate: true)
+        } else if canMark, list.selectedRow != nil, Related.isThought(bar.query) {
+            bar.setHint("↩ open  ·  ⌥↩ link to it from a new note", isCreate: false)
+        } else if bar.isActive, list.selectedRow == nil, WebPage.address(in: bar.query) != nil {
             bar.setHint("↩ open page", isCreate: true)
         } else if bar.isActive, list.selectedRow == nil, Question.applies(to: bar.query), related.state == .searching || !answers.isEmpty {
             bar.setHint(answers.isEmpty ? "looking for answers…" : "↩ open first  ·  \(count)", isCreate: false)
@@ -244,6 +260,8 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
         case .up: selectPrevious(nil)
         case .edit: list.selectedRow == nil && !list.notes.isEmpty ? step(1) : focusEditor()
         case .open: openFromSearch(beside: false)
+        case .mark:
+            guard let row = list.selectedRow, mark(list.notes[row].file) else { return Beep.play() }
         case .openBeside: openFromSearch(beside: newPane == nil)
         case .escape:
             if cancelNewPane() { return }
@@ -256,11 +274,21 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
 
     private func clearSearch() {
         bar.query = ""
+        list.marked = []
         refreshList()
         highlight()
     }
 
     private func openFromSearch(beside: Bool) {
+        if canMark, !list.marked.isEmpty {
+            let files = list.marked
+            guard let (note, caret) = attempt({ try store.create(title: bar.query, linkingTo: files) }) else { return }
+            (bar.query, list.marked) = ("", [])
+            places["body/" + note.file] = (NSRange(location: caret, length: 0), 0)
+            list(note.place)
+            open(note.file, beside: beside)
+            return refreshList()
+        }
         if let row = list.selectedRow { 
             let target = store.linked(bar.query)
             open(list.notes[row].file, beside: beside)

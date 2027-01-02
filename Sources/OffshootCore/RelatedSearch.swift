@@ -19,6 +19,8 @@ public final class RelatedSearch {
 
     public private(set) var query = ""
     public private(set) var answers: [String: Double] = [:]
+    /// How likely each note already holds the thought searched for.
+    public private(set) var ideas: [String: Double] = [:]
     /// What notes say in answer to the search, when it is a question.
     public private(set) var found: [String: Question.Answer] = [:]
     public private(set) var state = State.idle
@@ -80,7 +82,7 @@ public final class RelatedSearch {
         guard text != query || again else { return }
         task?.cancel()
         asked += 1
-        if text != query { (answers, found) = ([:], [:]) }
+        if text != query { (answers, ideas, found) = ([:], [:], [:]) }
         (query, state) = (text, .idle)
         guard let send, Related.applies(to: text) else { return }
         state = .searching
@@ -101,11 +103,12 @@ public final class RelatedSearch {
                 return
             }
             let requests = await prepared.requests(notes)
-            let (found, missed) = await Self.ask(text, requests, send, until: start.addingTimeInterval(Self.limit))
+            let (found, ideas, missed) = await Self.ask(text, requests, send, until: start.addingTimeInterval(Self.limit))
             guard !Task.isCancelled else { return }
             DispatchQueue.main.async {
                 guard let self, self.asked == number else { return }
                 if missed == 0 || self.answers.isEmpty { self.answers = found } else { self.answers.merge(found) { $1 } }
+                if missed == 0 || self.ideas.isEmpty { self.ideas = ideas } else { self.ideas.merge(ideas) { $1 } }
                 self.state = missed == 0 ? .done : found.isEmpty ? .failed : .partial
                 self.duration = Date().timeIntervalSince(start)
                 self.onChange?()
@@ -125,9 +128,9 @@ public final class RelatedSearch {
 
     public func clear() { search("") { [] } }
 
-    static func ask(_ query: String, _ requests: [[Related.Passage]], _ send: @escaping Send, until end: Date) async -> ([String: Double], missed: Int) {
-        let replies = await gather(requests, send, until: end, body: { try Related.body(query, $0) }, read: { Related.answers($0, to: $1) })
-        return (replies.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: max) }, requests.count - replies.count)
+    static func ask(_ query: String, _ requests: [[Related.Passage]], _ send: @escaping Send, until end: Date) async -> ([String: Double], ideas: [String: Double], missed: Int) {
+        let replies = await gather(requests, send, until: end, body: { try Related.body(query, $0) }, read: { data, passages in Related.answers(data, to: passages).map { ($0, Related.ideas(data, to: passages) ?? [:]) } })
+        return (replies.reduce(into: [:]) { $0.merge($1.0, uniquingKeysWith: max) }, replies.reduce(into: [:]) { $0.merge($1.1, uniquingKeysWith: max) }, requests.count - replies.count)
     }
 
     /// Finds the passages that may answer a question, then looks at the best ones alone, and at the sentence in each. Returns the best answer in each note.

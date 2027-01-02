@@ -3,7 +3,7 @@ import OffshootStyle
 
 /// The one field that finds and creates notes. The right side says what Return will do.
 final class SearchBar: NSView, NSTextFieldDelegate {
-    enum Key { case down, up, open, openBeside, edit, escape }
+    enum Key { case down, up, open, openBeside, edit, escape, mark }
     var onChange: (() -> Void)?
     var onKey: ((Key) -> Void)?
 
@@ -75,6 +75,7 @@ final class SearchBar: NSView, NSTextFieldDelegate {
         case #selector(NSResponder.moveUp): onKey?(.up)
         case #selector(NSResponder.insertNewline): onKey?(.open)
         case #selector(NSResponder.insertTab): onKey?(.edit)
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor): onKey?(.mark) // Option-Return
         case #selector(NSResponder.cancelOperation): onKey?(.escape)
         default: return false
         }

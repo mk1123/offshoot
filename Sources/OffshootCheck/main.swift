@@ -2957,7 +2957,8 @@ do {
             return (try JSONSerialization.data(withJSONObject: ["answers": texts.mapValues { ["noul": $0] }]), 200)
         }
         let answers = (state["notes"] as! [String: [String: String]]).mapValues { ["noul": ["Board games": 0.95, "Letters": 0.9, "Weekly plan": 0.6, "Long showers": 0.99][$0["title"]!] ?? 0.1] }
-        return (try JSONSerialization.data(withJSONObject: ["answers": answers]), 200)
+        let ideas = (state["notes"] as! [String: [String: String]]).filter { $0.value["title"] == "Letters" }.map { ($0.key.replacingOccurrences(of: "note", with: "idea"), ["noul": 0.9]) }
+        return (try JSONSerialization.data(withJSONObject: ["answers": (state["search"] as! String).contains("postman") ? answers.merging(ideas) { $1 } : answers]), 200)
     }
     let related = try Workspace(folder: folder, defaults: UserDefaults(suiteName: suite + "-related")!, related: RelatedSearch(send: send))
     func titles() -> [String] { related.list.notes.map(\.title) }
@@ -2972,6 +2973,24 @@ do {
     check("the selection stays when they arrive", related.list.selectedRow == chosen)
     related.list.select(row: matches.count - 1); related.selectNext(nil)
     check("the arrows step over headings", related.store.note(related.focused.file)?.title == "Board games" && related.list.selectedRow != nil, related.store.note(related.focused.file)?.title ?? "")
+    search("writing to the postman helps")
+    let until = Date().addingTimeInterval(RelatedSearch.limit + 1)
+    repeat { wait(0.05) } while related.related.state == .searching && Date() < until
+    check("a note with the same idea comes first", related.list.headings.first == "Same idea" && titles().first == "Letters", "\(titles()) \(related.list.headings)")
+    check("and Return would still create", related.bar.hintText.hasPrefix("↩ create"), related.bar.hintText)
+    related.bar.onKey?(.down); wait(0.1)
+    related.bar.onKey?(.mark); wait(0.1)
+    check("Option-Return marks a note to link to", related.list.marked.count == 1 && related.bar.hintText == "↩ create, linked to 1 note", related.bar.hintText)
+    for dark in [false, true] {
+        related.window.setFrameOrigin(NSPoint(x: -4000, y: 0)); related.window.orderFrontRegardless()
+        related.window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); wait(0.3)
+        let view = related.window.contentView!, image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        try image.representation(using: .png, properties: [:])!.write(to: output.appendingPathComponent(dark ? "96-idea.png" : "96-idea-light.png"))
+    }
+    related.bar.onKey?(.open); wait(0.1)
+    check("Return then creates a note that starts with the link", related.focused.text.string == "# writing to the postman helps\n\n[[Letters]]\n\n" && related.focused.text.selectedRange().location == (related.focused.text.string as NSString).length && related.list.marked.isEmpty, related.focused.text.string)
+    try related.store.trash(related.focused.file); related.reload(); related.showSearch(nil)
     search("#calm"); wait(0.6)
     check("a tag lists only the notes that have it", related.list.headings.isEmpty && titles().count == 2, "\(titles())")
     search("What do I like to do?")

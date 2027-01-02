@@ -347,8 +347,9 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
             if let answer, file == self.file, let range = NoteStore.place(of: answer, in: self.page.text) { self.mark(range) }
             if let target, file == self.file { self.showReference(to: target) }
         }
-        finder.onCreate = { [weak self] title in
-            guard let self, let note = self.attempt({ try self.store.create(title: title) }) else { return }
+        finder.onCreate = { [weak self] title, files in
+            guard let self, let (note, caret) = self.attempt({ try self.store.create(title: title, linkingTo: files) }) else { return }
+            self.places[note.file] = (NSRange(location: caret, length: 0), .zero)
             self.open(note.file, typing: true)
         }
         finder.onClose = { [weak self] in self?.closeSide() }

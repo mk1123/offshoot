@@ -58,6 +58,27 @@ final class RelatedTests: XCTestCase {
         XCTAssertEqual(found.map { $0.notes.map(\.title) }, [["B", "D", "A"], ["C"]])
     }
 
+    func testNotesThatHoldTheIdeaComeFirstAndOnce() throws {
+        let store = try store(["A.md": "# A", "B.md": "# B", "C.md": "# C"]), thought = "rain makes me calm"
+        let groups = Related.groups(thought, matching: [], answers: ["A.md": 0.95, "B.md": 0.9], ideas: ["B.md": 0.8, "C.md": 0.3], in: store)
+        XCTAssertEqual(groups.map(\.title), ["Same idea", "Related"])
+        XCTAssertEqual(groups.map { $0.notes.map(\.title) }, [["B"], ["A"]])
+    }
+
+    func testOnlyAThoughtIsCheckedAgainstIdeas() throws {
+        let passages = Related.passages(of: try store(["A.md": "# A"]).find("", order: .created))
+        for (query, asks) in [("rain makes me calm", true), ("rain", false), ("walking in the rain?", false)] {
+            XCTAssertEqual(String(decoding: try Related.body(query, passages), as: UTF8.self).contains("idea_1"), asks, query)
+        }
+    }
+
+    func testANewNoteStartsWithLinksToTheNotesChosen() throws {
+        let store = try store(["A.md": "# A", "B.md": "# B"]), (note, caret) = try store.create(title: "Rain makes me calm", linkingTo: ["B.md", "A.md"])
+        XCTAssertEqual(note.text, "# Rain makes me calm\n\n[[B]]\n[[A]]\n\n")
+        XCTAssertEqual(caret, (note.text as NSString).length)
+        XCTAssertEqual(store.backlinks(to: "A.md").map(\.title), ["Rain makes me calm"])
+    }
+
     func testLettersInsideOtherWordsComeLast() throws {
         let store = try store(["Said.md": "# Said\n\nShe said so.", "Rain.md": "# Rain\n\nIt rained.", "Tools.md": "# Tools\n\nMy AI tools.", "Robots.md": "# Robots\n\nMachines that think."])
         let matching = store.find("ai", order: .created)

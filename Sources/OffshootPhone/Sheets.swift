@@ -7,7 +7,9 @@ import UIKit
 final class FinderController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
     var onOpen: ((String) -> Void)?
     var onClose: (() -> Void)?
-    var onCreate: ((String) -> Void)?
+    /// The title of a new note, and the notes it links to.
+    var onCreate: ((String, [String]) -> Void)?
+    private var marked: [String] = []
     private let store: NoteStore
     private let query: String
     private let folderMenu: UIMenu
@@ -189,18 +191,19 @@ final class FinderController: UIViewController, UITableViewDataSource, UITableVi
         newTitle = nil
         placeControl.selectedSegmentIndex = query.isEmpty ? Place.allCases.firstIndex(of: place)! : UISegmentedControl.noSegment
         if query.isEmpty {
+            marked = []
             let all = store.listed(in: place, order: order)
             sections = [("Pinned", all.filter(\.isPinned)), ("Notes", all.filter { !$0.isPinned })].filter { !$0.1.isEmpty }
         } else {
             let found = store.find(query, order: order), best = store.best(for: query, in: found)
             let matching = (best.map { [$0] } ?? []) + found.filter { $0.file != best?.file }
-            let groups = Question.applies(to: query) ? Question.groups(matching: matching, answers: answers, in: store) : Related.groups(query, matching: matching, answers: related.query == query ? related.answers : [:], in: store)
+            let groups = Question.applies(to: query) ? Question.groups(matching: matching, answers: answers, in: store) : Related.groups(query, matching: matching, answers: related.query == query ? related.answers : [:], ideas: related.query == query ? related.ideas : [:], in: store)
             sections = groups.map { ($0.title, $0.notes) }
             if answers.isEmpty, Search.couldBeTitle(query), store.titled(query) == nil { newTitle = query }
             unreadFile = newTitle.flatMap(store.unreadFile)
         }
         remark.text = query.isEmpty ? nil : related.remark
-        var rows: [String] = [newTitle ?? "", unreadFile ?? "", place.rawValue]
+        var rows: [String] = [newTitle ?? "", unreadFile ?? "", place.rawValue] + marked
         for section in sections {
             rows.append(section.title ?? "")
             for note in section.notes { rows.append([note.file, note.title, detail(note), answers[note.file]?.words ?? ""].joined(separator: "\n")) }
@@ -249,7 +252,23 @@ final class FinderController: UIViewController, UITableViewDataSource, UITableVi
 
     private func openNamed() {
         let title = newTitle ?? "", file = unreadFile
-        finish { if let file { $0.onOpen?(file) } else { $0.onCreate?(title) } }
+        finish { if let file { $0.onOpen?(file) } else { $0.onCreate?(title, $0.marked) } }
+    }
+
+    /// Marks a note for the new one to link to. It shows only when the search is a thought.
+    private func circle(for note: Note) -> UIView? {
+        guard let newTitle, unreadFile == nil, Related.isThought(newTitle) else { return nil }
+        let isOn = marked.contains(note.file), button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: isOn ? "checkmark.circle.fill" : "circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20)), for: .normal)
+        button.tintColor = isOn ? Theme.accent : Theme.faint
+        button.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
+        button.accessibilityLabel = (isOn ? "Don’t link to " : "Link to ") + note.title
+        button.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if let index = self.marked.firstIndex(of: note.file) { self.marked.remove(at: index) } else { self.marked.append(note.file) }
+            self.list()
+        }, for: .primaryActionTriggered)
+        return button
     }
 
     private func title(_ section: Int) -> String? { sections[section - (newTitle == nil ? 0 : 1)].title }
@@ -286,6 +305,7 @@ final class FinderController: UIViewController, UITableViewDataSource, UITableVi
         content.secondaryTextProperties.numberOfLines = 1
         if path.section == createSection {
             content.text = (unreadFile == nil ? "Create" : "Open") + " “\(newTitle ?? "")”"
+            content.secondaryText = marked.isEmpty || unreadFile != nil ? nil : "Linked to " + Topic.notes(marked.count)
             content.textProperties.color = Theme.accent
         } else {
             let note = notes(path.section)[path.row]
@@ -296,6 +316,7 @@ final class FinderController: UIViewController, UITableViewDataSource, UITableVi
             } else { content.secondaryText = detail(note) }
         }
         cell.contentConfiguration = content
+        cell.accessoryView = path.section == createSection ? nil : circle(for: notes(path.section)[path.row])
         cell.backgroundColor = .clear
         cell.separatorInset = UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 24)
         return cell

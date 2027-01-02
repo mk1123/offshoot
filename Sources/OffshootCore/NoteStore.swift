@@ -147,6 +147,16 @@ public final class NoteStore {
         return self.note(note.file)!
     }
 
+    /// Creates a note that starts with links to others. Returns where writing goes on.
+    public func create(title: String, linkingTo files: [String]) throws -> (note: Note, caret: Int) {
+        let targets = files.compactMap(note).map(linkTarget), made = try create(title: title)
+        guard !targets.isEmpty else { return (made, Markdown.bodyStart(of: made.text)) }
+        let text = made.text + targets.map { "[[\($0)]]" }.joined(separator: "\n") + "\n\n"
+        let file = try update(made.file, text: text)
+        try save()
+        return (note(file)!, (text as NSString).length)
+    }
+
     /// Creates a note that has no title yet. It gets a file once something is written in it.
     /// `tag` goes on its last line, as the address does in a note about a web page. A draft given a title still has no file until then.
     public func createDraft(title: String = "", tag: String? = nil, in place: Place = .journal) -> Note {
