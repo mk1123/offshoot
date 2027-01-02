@@ -9,6 +9,7 @@ targets:
     sources: [App, Shared, {path: Fonts, type: folder}, {path: Key, type: folder, optional: true}]
     dependencies: [{package: Offshoot, product: OffshootPhone}, {target: OffshootWidgets}]
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone, TARGETED_DEVICE_FAMILY: "1", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon}}
+    entitlements: {path: App/OffshootMobile.entitlements, properties: {com.apple.security.application-groups: [group.com.mkhattar.offshoot]}}
     info:
       path: App/Info.plist
       properties:
@@ -23,7 +24,9 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Widget, Shared]
+    dependencies: [{package: Offshoot, product: OffshootCore}]
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone.widgets, TARGETED_DEVICE_FAMILY: "1"}}
+    entitlements: {path: Widget/OffshootWidgets.entitlements, properties: {com.apple.security.application-groups: [group.com.mkhattar.offshoot]}}
     info:
       path: Widget/Info.plist
       properties:

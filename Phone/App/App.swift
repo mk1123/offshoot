@@ -1,6 +1,7 @@
 import OffshootCore
 import OffshootPhone
 import UIKit
+import WidgetKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -33,6 +34,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let fonts = Bundle.main.resourceURL?.appendingPathComponent("Fonts") { PhoneFonts.load(from: fonts) }
         let window = UIWindow(windowScene: scene)
         SampleNotes.resetIfAsked()
+        PhoneController.onWords = { days in
+            // iOS limits how often a widget is redrawn, so it is only asked when a number changed.
+            if SharedWords.save(days) { WidgetCenter.shared.reloadTimelines(ofKind: SharedWords.widget) }
+        }
         window.rootViewController = StartController(samples: SampleNotes.folder, fixed: UserDefaults.standard.string(forKey: "test-folder").map { URL(fileURLWithPath: $0) }, key: key, asker: asker)
         window.makeKeyAndVisible()
         self.window = window

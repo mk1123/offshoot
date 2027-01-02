@@ -27,6 +27,9 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     private let shared: NotesFolder?
     let related: RelatedSearch
     let asker: Asker
+    /// Words typed each day, and who shows them.
+    let words: WordLog
+    public static var onWords: (@Sendable ([String: Int]) -> Void)?
     let question = QuestionCard()
     var questionTask: Task<Void, Never>?
     /// The line last asked about, and the questions given for it.
@@ -36,6 +39,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
 
     public init(store: NoteStore, shared: NotesFolder? = nil, related: RelatedSearch, asker: Asker, defaults: UserDefaults = .standard) {
         (self.related, self.asker) = (related, asker)
+        words = WordLog(folder: store.folder, device: WordLog.device(defaults, kind: "iPhone"), isShared: shared != nil)
         self.store = store
         self.shared = shared
         self.defaults = defaults
@@ -539,6 +543,7 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
             let session = edits.count > 1 ? nextSession() : nil // edits made together are undone together
             for edit in edits {
                 let passage = view.part == .body ? self.passage : nil, old = store.note(file)?.page.body.text ?? ""
+                if !view.isPasting, edits.count == 1 { words.add(WordLog.added(replacing: edit.range, in: store.note(file)?.page[view.part].text ?? "", with: edit.text)) }
                 file = try store.type(file, part: view.part, replacing: edit.range, with: edit.text, joining: passage?.writing == nil ? nil : passage?.range, session: session)
                 passage?.follow(edit.range, in: old, with: edit.text)
             }
@@ -652,7 +657,13 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
             updateBar()
         }
         _ = attempt { try store.save() }
+        shareWords()
         updateBacklinks()
+    }
+
+    /// Saves the words counted, and gives the widget the words of every device.
+    func shareWords() {
+        words.save { [words] in DispatchQueue.global(qos: .utility).async { Self.onWords?(words.total()) } }
     }
 
     /// Picks up changes made on the Mac.

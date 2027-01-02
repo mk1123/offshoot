@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "Offshoot",
     platforms: [.macOS(.v14), .iOS("26.0")],
-    products: [.library(name: "OffshootPhone", targets: ["OffshootPhone"])],
+    products: [.library(name: "OffshootPhone", targets: ["OffshootPhone"]), .library(name: "OffshootCore", targets: ["OffshootCore"])],
     targets: [
         .target(name: "OffshootCore"),
         .target(name: "OffshootStyle", dependencies: ["OffshootCore"]),

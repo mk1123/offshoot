@@ -13,6 +13,8 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
     let toast = Toast()
     let questionCard = QuestionCard()
     let asker: Asker
+    /// Words typed each day, for the widget on the iPhone.
+    let words: WordLog
     var questionTask: Task<Void, Never>?
     /// The line last asked about, and the questions given for it.
     var asking: (file: String, line: String, asked: [String])?
@@ -75,6 +77,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
         (self.related, self.asker) = (related, asker)
         store = try NoteStore(folder: folder)
         self.defaults = defaults
+        words = WordLog(folder: folder, device: WordLog.device(defaults, kind: "Mac"), isShared: false)
         let size = defaults.double(forKey: "textSize")
         textSize = size == 0 ? Theme.defaultTextSize : size
         order = defaults.string(forKey: "sort").flatMap(NoteOrder.init) ?? .created
@@ -1577,6 +1580,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
             let session = edits.count > 1 || pane.text.isPasting ? { sessionCount += 1; return sessionCount }() : nil
             for edit in edits {
                 let passage = writing?.pane === pane ? writing?.passage : nil, old = store.note(file)?.page[pane.part].text ?? ""
+                if pane.text.isTyping { words.add(WordLog.added(replacing: edit.range, in: old, with: edit.text)) }
                 file = try store.type(file, part: pane.part, replacing: edit.range, with: edit.text, joining: passage?.range, session: session)
                 passage?.follow(edit.range, in: old, with: edit.text)
             }
@@ -1659,6 +1663,7 @@ public final class Workspace: NSObject, NSWindowDelegate, NSTextViewDelegate, No
             if let new = attempt({ try store.settleDraftName(pane.file) }) ?? nil { moved(pane.file, to: new) }
         }
         _ = attempt { try store.save() }
+        words.save()
         if hadChanges { strip.panes.forEach { updateLabels(of: $0) } }
         if hadChanges, !bar.isActive { refreshList() }
     }

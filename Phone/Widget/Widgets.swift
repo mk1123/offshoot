@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct OffshootWidgets: WidgetBundle {
     var body: some Widget {
+        WordsWidget()
         NewNoteControl()
         NewNoteWidget()
     }

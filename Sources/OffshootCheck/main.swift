@@ -1226,6 +1226,18 @@ func checkChangeLog() {
     var text: String { space.focused.text.string }
     func put(_ old: String, _ new: String) { space.focused.text.replace((text as NSString).range(of: old), with: new); wait(0.1) }
     go("Games")
+    let day = WordLog.day(Date()), view = space.focused.text
+    view.setSelectedRange((text as NSString).range(of: "Cups"))
+    view.moveToEndOfLine(nil)
+    for key in " and two saucers" { view.insertText(String(key), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    wait(0.1)
+    check("words typed are counted", space.words.total()[day] == 3, "\(space.words.total())")
+    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(" four words pasted here", forType: .string)
+    view.paste(nil); wait(0.1)
+    check("words pasted are not", space.words.total()[day] == 3 && text.contains("pasted here"), "\(space.words.total())")
+    view.undo(nil); wait(0.1)
+    put(" and two saucers", "")
+    check("taking words away leaves the count", space.words.total()[day] == 3, "\(space.words.total())")
     let start = text
     space.addToChangeLog(nil)
     check("a note that did not change gets no entry", text == start)

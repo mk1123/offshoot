@@ -239,8 +239,13 @@ final class NoteTextView: NSTextView {
     /// What the spelling checker said, since asking about a word it does not know takes several milliseconds.
     private static var fixes: [String: String?] = [:]
 
+    /// Set while text comes from the keyboard or dictation, and not from a command.
+    private(set) var isTyping = false
+
     override func insertText(_ text: Any, replacementRange: NSRange) {
+        isTyping = !isPasting
         super.insertText(text, replacementRange: replacementRange)
+        isTyping = false
         if let typed = text as? String, [" ", ".", ",", "!", "?", ";", ":", ")"].contains(typed) { correctWord(before: 1) }
     }
 

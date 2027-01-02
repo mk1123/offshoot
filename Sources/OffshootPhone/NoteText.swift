@@ -193,6 +193,11 @@ final class NoteText: UITextView, UITextViewDelegate {
 
     // MARK: Typing
 
+    /// Set during a paste, whose words were not typed.
+    private(set) var isPasting = false
+    override func paste(_ sender: Any?) { isPasting = true; super.paste(sender); isPasting = false }
+    override func paste(itemProviders: [NSItemProvider]) { isPasting = true; super.paste(itemProviders: itemProviders); isPasting = false }
+
     func textViewDidChange(_ textView: UITextView) {
         guard !isShowing else { return }
         if markedTextRange == nil { style.styleEdits(in: textStorage) }
