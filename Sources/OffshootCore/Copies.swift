@@ -11,7 +11,9 @@ public struct Copies {
     /// Whether this device has the folder. The Mac makes it.
     public var isHere: Bool { FileManager.default.fileExists(atPath: folder.path) }
 
-    private func place(_ stem: String) -> URL { folder.appendingPathComponent(stem, isDirectory: true) }
+    /// Dropbox takes spaces off the end of a folder's name, so they are left out from the start.
+    static func name(_ stem: String) -> String { stem.trimmingCharacters(in: .whitespaces) }
+    private func place(_ stem: String) -> URL { folder.appendingPathComponent(Self.name(stem), isDirectory: true) }
 
     /// A note's copies, oldest first.
     func all(_ stem: String) -> [String] {
@@ -37,7 +39,7 @@ public struct Copies {
     func rename(_ stem: String, to new: String) {
         let files = FileManager.default
         guard files.fileExists(atPath: place(stem).path) else { return }
-        if files.fileExists(atPath: place(new).path), stem.lowercased() != new.lowercased() { // left by a note that is gone
+        if files.fileExists(atPath: place(new).path), Self.name(stem).lowercased() != Self.name(new).lowercased() { // left by a note that is gone
             try? files.moveItem(at: place(new), to: place(new + " (earlier note \(UUID().uuidString.prefix(4)))"))
         }
         try? files.moveItem(at: place(stem), to: place(new))
@@ -49,7 +51,7 @@ extension NoteStore {
     public func keepFirstCopies(now: Date = Date()) throws {
         let isFirst = !FileManager.default.fileExists(atPath: copies.folder.path)
         let kept = Set(((try? FileManager.default.contentsOfDirectory(atPath: copies.folder.path)) ?? []).map { $0.precomposedStringWithCanonicalMapping.lowercased() })
-        for note in find("", order: .created) where !kept.contains(note.stem.precomposedStringWithCanonicalMapping.lowercased()) && (isFirst || now.timeIntervalSince(note.modified) > 7 * 86_400) {
+        for note in find("", order: .created) where !kept.contains(Copies.name(note.stem).precomposedStringWithCanonicalMapping.lowercased()) && (isFirst || now.timeIntervalSince(note.modified) > 7 * 86_400) {
             try copies.add(note.text, of: note.stem, at: now)
         }
     }

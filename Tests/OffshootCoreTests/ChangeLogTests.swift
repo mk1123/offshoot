@@ -96,6 +96,17 @@ final class CopiesTests: XCTestCase {
         XCTAssertEqual(store.changes(in: file)?.lines, ["Renamed from “Rain”", "Removed: Two"])
     }
 
+    /// Dropbox takes the space off the end of a folder's name.
+    func testANoteWhoseNameEndsInASpaceFindsItsCopy() throws {
+        try "# Snow\n\n- One\n".write(to: folder.appendingPathComponent("Snow. .offshoot"), atomically: true, encoding: .utf8)
+        let store = try NoteStore(folder: folder), copies = folder.appendingPathComponent(".changelog")
+        try store.keepFirstCopies(now: day)
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: copies.path)), ["Rain", "Snow."])
+        try store.keepFirstCopies(now: Date() + 8 * 86_400)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: copies.appendingPathComponent("Snow.").path).count, 1, "it is kept once")
+        XCTAssertEqual(store.changes(in: "Snow. .offshoot"), .init())
+    }
+
     func testOneUndoTakesAnEntryBackAndItCanBeMadeAgain() throws {
         let store = try NoteStore(folder: folder), new = "# Rain\n\n- One\n- Two\n- Three\n"
         try store.keepFirstCopies(now: day)
