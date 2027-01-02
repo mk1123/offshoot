@@ -45,7 +45,9 @@ public enum Theme {
     package static let headerHeight: CGFloat = 52
     package static let minMargin: CGFloat = 32
     /// The least margin of a note, which holds the numbers beside thoughts and keeps them away from the edge.
-    package static let minNoteMargin: CGFloat = 44
+    package static let minNoteMargin: CGFloat = 56
+    /// The most room between the text and the number beside it, so that in a wide margin it stays near its line.
+    package static let numberGap: CGFloat = 18
     /// Longest line, in characters.
     package static let columns: CGFloat = 84
     package static let unfocusedAlpha: CGFloat = 0.72

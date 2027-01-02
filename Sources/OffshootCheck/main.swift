@@ -1076,6 +1076,8 @@ func checkReading() {
     check("the note is in Reading", store.note(pane.file)?.place == .reading, pane.text.string)
     check("a number says what is behind it", pane.text.badges().map(\.count) == [1] && pane.text.badges()[0].frame.maxX < pane.text.bounds.width)
     check("beside a page the number keeps away from the edge", pane.text.bounds.width - pane.text.badges()[0].frame.maxX >= 18, "\(pane.text.bounds.width - pane.text.badges()[0].frame.maxX) of \(pane.text.bounds.width)")
+    let number = pane.text.badges()[0].frame, textEnd = pane.text.textContainerOrigin.x + pane.text.textContainer!.size.width
+    check("and stands in the middle between the text and the edge", abs((number.minX - textEnd) - (pane.text.bounds.width - number.maxX)) <= 2, "\(number.minX - textEnd) from the text, \(pane.text.bounds.width - number.maxX) from the edge")
     shoot("101-number-edge")
     check("the passage is marked in the page", (js(pane.web, "return offshoot.marked()") as? [String])?.count == 1)
     enter(); enter(); type("Mine alone."); wait(0.1)

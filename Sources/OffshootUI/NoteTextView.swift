@@ -489,12 +489,12 @@ final class NoteTextView: NSTextView {
     /// The number beside each thought that has something behind it.
     func badges() -> [(id: String, count: Int, frame: NSRect)] {
         guard let layoutManager, let textContainer else { return [] }
-        let length = (string as NSString).length
+        let length = (string as NSString).length, end = textContainerOrigin.x + textContainer.size.width
         return style.spans.compactMap { span in
             guard let thought = span.thought, !thought.behind.isEmpty, span.range.length > 0, NSMaxRange(span.range) <= length,
                   !(style.hidesGhosts && style.spans.contains { $0.isGhost && NSIntersectionRange($0.range, span.range) == span.range }) else { return nil }
             let line = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: span.range.location), effectiveRange: nil), size = Badge.size(thought.behind.count)
-            return (thought.id, thought.behind.count, NSRect(x: textContainerOrigin.x + textContainer.size.width + 5, y: round(textContainerOrigin.y + line.minY + (round(style.size * Theme.lineHeight) - size.height) / 2), width: size.width, height: size.height))
+            return (thought.id, thought.behind.count, NSRect(x: end + min(Theme.numberGap, floor((bounds.width - end - size.width) / 2)), y: round(textContainerOrigin.y + line.minY + (round(style.size * Theme.lineHeight) - size.height) / 2), width: size.width, height: size.height))
         }
     }
 
