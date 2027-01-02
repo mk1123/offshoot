@@ -266,7 +266,7 @@ private final class NoteRow: NSView {
         paragraph.lineBreakMode = .byTruncatingTail
         paragraph.allowsDefaultTighteningForTruncation = false // squeezed letters would not line up with the rows around them
         func line(_ text: String, _ font: NSFont, _ color: NSColor, y: CGFloat) {
-            (text as NSString).draw(with: NSRect(x: 20, y: y, width: bounds.width - 40, height: 20),
+            (text as NSString).draw(with: NSRect(x: 20, y: y, width: bounds.width - (isMarked ? 56 : 40), height: 20),
                                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                                     attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
         }
@@ -277,10 +277,10 @@ private final class NoteRow: NSView {
             image.draw(in: NSRect(x: bounds.width - 13 - image.size.width / 2, y: y, width: image.size.width, height: image.size.height))
         }
         if isMarked, let image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: "Will be linked")?.withSymbolConfiguration(.init(pointSize: 13, weight: .medium).applying(.init(paletteColors: [Theme.background, Theme.accent]))) {
-            return image.draw(in: NSRect(x: bounds.width - 16 - image.size.width / 2, y: (Theme.rowHeight - image.size.height) / 2, width: image.size.width, height: image.size.height))
+            image.draw(in: NSRect(x: bounds.width - 16 - image.size.width / 2, y: (Theme.rowHeight - image.size.height) / 2, width: image.size.width, height: image.size.height))
         }
-        if note.isPinned { mark("pin.fill", y: 10) }
-        if isPublished { mark("globe", y: note.isPinned ? 27 : 10) }
+        if note.isPinned, !isMarked { mark("pin.fill", y: 10) }
+        if isPublished, !isMarked { mark("globe", y: note.isPinned ? 27 : 10) }
         let day = note.created
         let date = "\(day.prefix(4))-\(day.dropFirst(4).prefix(2))-\(day.dropFirst(6).prefix(2))  "
         line(date + (answer == nil ? note.preview : ""), Theme.font(12), Theme.secondary, y: 25)

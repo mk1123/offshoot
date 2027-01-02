@@ -13,6 +13,7 @@ public final class StartController: UIViewController, UIDocumentPickerDelegate {
     private var folder: NotesFolder?
     public private(set) var phone: PhoneController?
     private var wantsNewNote = false
+    private var toRead: (url: URL, name: String?)?
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let message = UILabel()
     private let retry = UIButton(configuration: .glass())
@@ -95,6 +96,7 @@ public final class StartController: UIViewController, UIDocumentPickerDelegate {
         view.addSubview(phone.view)
         phone.didMove(toParent: self)
         if wantsNewNote { wantsNewNote = false; phone.newNote() }
+        if let toRead { self.toRead = nil; DispatchQueue.main.async { phone.read(toRead.url, name: toRead.name) } } // once it is on screen
     }
 
     private func reopen() {
@@ -122,6 +124,7 @@ public final class StartController: UIViewController, UIDocumentPickerDelegate {
 
     /// Waits until the folder has been read, for when the Lock Screen button is what started the app.
     public func newNote() { if let phone { phone.newNote() } else { wantsNewNote = true } }
+    public func read(_ url: URL, name: String?) { if let phone { phone.read(url, name: name) } else { toRead = (url, name) } }
     public func saveNow() { phone?.saveNow() }
     public func refresh() { if let folder { folder.refresh() } else { phone?.reload() } }
 }

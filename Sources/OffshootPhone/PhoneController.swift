@@ -119,6 +119,8 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
         return actions
     }
 
+    func closeSideNow() { closeSide(isAnimated: false) }
+
     private func closeFinder(then work: @escaping () -> Void) {
         if side != nil { closeSide(then: work) } else if presentedViewController != nil { dismiss(animated: true, completion: work) } else { work() }
     }
@@ -607,6 +609,8 @@ public final class PhoneController: UIViewController, NoteTextOwner, UIGestureRe
     /// Shows a website over the note. Done, or a swipe from the left edge, comes back to it.
     func noteText(_ view: NoteText, open website: URL) {
         saveNow()
+        // The page a note is about opens where it can be written about.
+        if let about = WebPage.address(ofNote: page.text), WebPage.key(about) == WebPage.key(website) { return read(website, name: store.note(file)?.title) }
         let page = SFSafariViewController(url: website)
         page.preferredControlTintColor = Theme.accent
         (presentedViewController ?? self).present(page, animated: true)

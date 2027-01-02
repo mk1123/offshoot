@@ -7,7 +7,7 @@ targets:
     type: application
     platform: iOS
     sources: [App, Shared, {path: Fonts, type: folder}, {path: Key, type: folder, optional: true}]
-    dependencies: [{package: Offshoot, product: OffshootPhone}, {target: OffshootWidgets}]
+    dependencies: [{package: Offshoot, product: OffshootPhone}, {target: OffshootWidgets}, {target: OffshootShare}]
     settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone, TARGETED_DEVICE_FAMILY: "1", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon}}
     entitlements: {path: App/OffshootMobile.entitlements, properties: {com.apple.security.application-groups: [group.com.mkhattar.offshoot]}}
     info:
@@ -19,6 +19,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes: [{CFBundleURLName: com.mkhattar.offshoot, CFBundleURLSchemes: [offshoot]}]
         LSSupportsOpeningDocumentsInPlace: true
+        NSAppTransportSecurity: {NSAllowsArbitraryLoadsInWebContent: true}
         UIFileSharingEnabled: true
   OffshootWidgets:
     type: app-extension
@@ -34,6 +35,22 @@ targets:
         CFBundleShortVersionString: "0.1"
         CFBundleVersion: "1"
         NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
+  OffshootShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared/SharedPages.swift]
+    settings: {base: {PRODUCT_BUNDLE_IDENTIFIER: com.mkhattar.offshoot.phone.share, TARGETED_DEVICE_FAMILY: "1"}}
+    entitlements: {path: Share/OffshootShare.entitlements, properties: {com.apple.security.application-groups: [group.com.mkhattar.offshoot]}}
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Offshoot
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes: {NSExtensionActivationRule: {NSExtensionActivationSupportsWebURLWithMaxCount: 1, NSExtensionActivationSupportsWebPageWithMaxCount: 1, NSExtensionActivationSupportsText: true}}
   PhoneTests:
     type: bundle.ui-testing
     platform: iOS

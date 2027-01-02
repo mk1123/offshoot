@@ -391,6 +391,40 @@ final class PhoneTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: copies.path).count, 2, "the note is kept for the next entry")
     }
 
+    func testReadingASharedPageAndWritingAboutIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("read-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "# Other\n\nWords.\n".write(to: folder.appendingPathComponent("Other.offshoot"), atomically: true, encoding: .utf8)
+        app.terminate()
+        app.launchArguments = ["-test-folder", folder.path]
+        app.launch()
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        app.open(URL(string: "offshoot://read?url=https://example.com/")!)
+        let words = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This domain'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 15), "the page opens")
+        sleep(1) // the page is still sliding in
+        words.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.15)).press(forDuration: 1.2)
+        sleep(1)
+        shoot("pressed")
+        XCTAssertTrue(app.buttons["Highlight"].waitForExistence(timeout: 5), "selected words can be highlighted")
+        shoot("picked")
+        app.textViews["thought"].tap()
+        app.typeText("I like how plain this is")
+        shoot("thought")
+        app.buttons["Add"].tap()
+        sleep(1)
+        shoot("marked")
+        app.buttons["Close page"].tap()
+        waitFor("the note about the page holds the thought") { self.title.label == "Example Domain" && self.text.contains("https://example.com/\n") && self.text.contains("I like how plain this is") }
+        shoot("read")
+        let file = try String(contentsOf: folder.appendingPathComponent("Example Domain.offshoot"), encoding: .utf8)
+        XCTAssertTrue(file.contains("=== passages ===") && file.contains("#place/reading"), file)
+        app.open(URL(string: "offshoot://read?url=https://example.com/")!)
+        XCTAssertTrue(words.waitForExistence(timeout: 15))
+        app.buttons["Close page"].tap()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".offshoot") }.count, 2, "sharing it again opens the same note")
+    }
+
     func testTheMenuOnTheTitle() {
         open("Letters")
         choose("Rename…")

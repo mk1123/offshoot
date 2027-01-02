@@ -42,10 +42,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         NotificationCenter.default.addObserver(self, selector: #selector(startNote), name: .newNote, object: nil)
+        readShared(options.urlContexts.map(\.url))
         if NewNoteIntent.isWaiting || options.urlContexts.contains(where: { $0.url.host() == "new" }) { DispatchQueue.main.async { self.startNote() } }
     }
 
-    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) { if contexts.contains(where: { $0.url.host() == "new" }) { startNote() } }
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) { readShared(contexts.map(\.url)); if contexts.contains(where: { $0.url.host() == "new" }) { startNote() } }
     @objc private func startNote() {
         NewNoteIntent.isWaiting = false
         start?.newNote()
@@ -53,5 +54,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillResignActive(_ scene: UIScene) { start?.saveNow() }
     func sceneDidEnterBackground(_ scene: UIScene) { start?.saveNow() }
-    func sceneWillEnterForeground(_ scene: UIScene) { start?.refresh() }
+    func sceneWillEnterForeground(_ scene: UIScene) { start?.refresh(); readShared([]) }
+
+    /// Opens the page shared last. `offshoot://read?url=…` names one directly.
+    private func readShared(_ urls: [URL]) {
+        for url in urls where url.host() == "read" {
+            if let page = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value.flatMap(URL.init), page.scheme?.hasPrefix("http") == true { SharedPages.add(page, name: nil) }
+        }
+        for page in SharedPages.take() { start?.read(page.url, name: page.name) }
+    }
 }
